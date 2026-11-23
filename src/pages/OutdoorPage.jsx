@@ -5,35 +5,35 @@ import BottomSheet from '../components/BottomSheet';
 const OUTDOOR_ZONES = [
   {
     id: 'zone_garden',
-    title: '🌿 สวนทิศตะวันตก 10 เมตร (~140 ตร.ม.)',
-    subtitle: 'พื้นที่ว่างติดห้องนอนใหญ่ (10.00 x 14.45 ม.)',
+    title: '🌿 สวนทิศตะวันออก 10 เมตร (~140 ตร.ม.)',
+    subtitle: 'พื้นที่ว่างติดห้องนอนใหญ่ & โรงรถ (10.00 x 14.45 ม.)',
     badge: 'โซนธรรมชาติ',
     image: './images/perspective_nordic_bright.jpg',
     specs: [
       { label: 'ขนาดพื้นที่', value: 'หน้ากว้าง 10.00 ม. x ลึก 14.45 ม.' },
-      { label: 'ที่จอดรถเสริม', value: 'บล็อกหญ้า Eco Paver 3x5 ม.' },
-      { label: 'แดด & ลม', value: 'แดดบ่ายทิศตะวันตก' },
-      { label: 'ฟังก์ชัน', value: 'ปลูกไม้บังแดดให้ห้องนอนใหญ่' }
+      { label: 'แดด & ลม', value: 'แดดเช้าอบอุ่น บ่ายร่มเงาจากตัวบ้าน' },
+      { label: 'วิวจากห้องนอน', value: 'Master Bedroom เปิดรับวิวสวนเต็มตา' },
+      { label: 'ฟังก์ชัน', value: 'สวนพักผ่อนสีเขียวและลานกิจกรรม' }
     ]
   },
   {
-    id: 'zone_dual_gate',
-    title: '🚪 ระบบประตูรั้ว 2 บาน (Dual Gate System)',
-    subtitle: 'หน้ากว้าง 26.22 ม. ติดถนนสาธารณะ 8 ม.',
-    badge: 'ทางเข้าหลัก',
-    image: './images/perspective_dual_gate.jpg',
+    id: 'zone_gate',
+    title: '🚪 ประตูรั้วเลื่อนไฟฟ้าบานเดี่ยว (Electric Sliding Gate)',
+    subtitle: 'ประตูเดี่ยวตรงแนวโรงรถ เตรียมติดตั้งมอเตอร์ไฟฟ้า',
+    badge: 'ประตูหลักบานเดียว',
+    image: './images/perspective_japandi_warm.jpg',
     specs: [
-      { label: 'ประตูเลื่อนโรงรถ', value: 'กว้าง 5.20 ม. เลื่อนไปทิศตะวันออก' },
-      { label: 'ประตูสวนสวิงคู่', value: 'กว้าง 3.20 ม. (บานละ 1.60 ม.)' },
-      { label: 'การเปิดสวิง', value: 'สวิงเข้าสวนในมุม 90-100°' },
-      { label: 'แก้ปัญหาเสาบ้าน', value: 'รถเข้าสวนได้ตรง ไม่ติดเสาโรงรถ' }
+      { label: 'รูปแบบประตู', value: 'ประตูเลื่อนบานเดี่ยว (Single Sliding Gate)' },
+      { label: 'ตำแหน่ง', value: 'ปิดตรงแนวโรงจอดรถ 2 คัน' },
+      { label: 'ระบบมอเตอร์', value: 'เตรียมท่อร้อยสายไฟสำหรับมอเตอร์ไฟฟ้าในอนาคต' },
+      { label: 'การใช้สวน', value: 'ไม่ทำที่จอดรถในสวนแล้ว (ประตูเดียว)' }
     ]
   },
   {
     id: 'zone_carport',
     title: '🚗 โรงจอดรถในร่ม 2 คัน (Carport)',
-    subtitle: 'โครงสร้าง ค.ส.ล. ซุ้มโค้งโมเดิร์น',
-    badge: 'หน้าบ้านฝั่งตะวันตก',
+    subtitle: 'หน้าบ้านฝั่งทิศตะวันออก ติดพื้นที่สวน',
+    badge: 'หน้าบ้านฝั่งตะวันออก',
     image: './images/perspective_japandi_warm.jpg',
     specs: [
       { label: 'ขนาดโรงรถ', value: 'กว้างเสา 5.55 ม. x ลึก 6.00 ม.' },
@@ -52,7 +52,7 @@ const OUTDOOR_ZONES = [
       { label: 'ระดับพื้น', value: '+0.10 ม. เชื่อมต่อห้องครัว' },
       { label: 'ถังเก็บน้ำ', value: 'ถังสำรองน้ำ 1,500 ลิตร' },
       { label: 'ปั๊มน้ำ', value: 'ปั๊มน้ำอัตโนมัติแรงดันคงที่' },
-      { label: 'การตากผ้า', value: 'แดดบ่ายและลมใต้ ผ้าแห้งไว' }
+      { label: 'การต่อเติม', value: 'เว้นรอยต่อ Expansion Joint ไม่ยึดคานทับหลัง' }
     ]
   }
 ];
@@ -83,39 +83,32 @@ export default function OutdoorPage({ notes, onAddNote, currentUser }) {
           </span>
         </div>
         <p className="text-[11px] text-stone-300 leading-relaxed">
-          แบ่งพื้นที่เป็น: สวน 10 เมตรฝั่งตะวันตก + โรงรถ 6 เมตร + ตัวบ้าน 8 เมตร และระยะร่นฝั่งตะวันออก 2 เมตร
+          แบ่งพื้นที่เป็น: ตัวบ้านชิดฝั่งทิศตะวันตก (มีบ้านโครงการเฟส 8 เดิมบังแดดบ่าย) + โรงรถและ Master Bedroom ย้ายมาฝั่งตะวันออกติดสวน 10 เมตร
         </p>
       </div>
 
-      {/* Interactive 2D Dual-Gate & Site Simulator */}
+      {/* Interactive 2D Single Sliding Gate & Site Simulator */}
       <div className="bg-white dark:bg-stone-900 p-4 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-sm space-y-3">
         <div className="flex items-center justify-between">
           <h4 className="text-xs font-bold text-stone-800 dark:text-stone-200 flex items-center gap-1.5">
-            <span>🚪</span> ทดสอบจำลองการเปิด-ปิดประตูรั้ว 2 บาน
+            <span>🚪</span> ทดสอบจำลองการเปิด-ปิดประตูเลื่อนไฟฟ้า
           </h4>
-          <span className="text-[10px] text-stone-400">ระบบประตูคู่</span>
+          <span className="text-[10px] text-stone-400">ระบบประตูเลื่อนเดี่ยว</span>
         </div>
 
         {/* Gate Graphic Representation */}
         <div className="bg-stone-100 dark:bg-stone-800/80 p-3 rounded-2xl border border-stone-200 dark:border-stone-700 space-y-2 select-none">
           <div className="flex justify-between text-[10px] text-stone-400 font-mono">
-            <span>ฝั่งตะวันตก (สวน 10m)</span>
+            <span>ฝั่งตะวันตก (บ้าน & เฟส 8 บังแดด)</span>
             <span>โรงรถ (6m)</span>
-            <span>ฝั่งตะวันออก (10m)</span>
+            <span>ฝั่งตะวันออก (สวน 10m)</span>
           </div>
 
           <div className="grid grid-cols-12 gap-1.5 h-16 items-center">
-            {/* Garden Swing Gate (cols 1-4) */}
-            <div 
-              onClick={() => setIsSwingOpen(!isSwingOpen)}
-              className={`col-span-4 h-full rounded-xl border-2 flex flex-col items-center justify-center cursor-pointer transition-all ${
-                isSwingOpen 
-                  ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300' 
-                  : 'border-stone-300 dark:border-stone-600 bg-white dark:bg-stone-800 text-stone-600 dark:text-stone-300'
-              }`}
-            >
-              <span className="text-[10px] font-bold">ประตูสวิงคู่ 3.2m</span>
-              <span className="text-[9px] opacity-80">{isSwingOpen ? '🟢 สวิงเข้าสวน' : '🔴 ปิดอยู่'}</span>
+            {/* West Wall (cols 1-4) */}
+            <div className="col-span-4 h-full rounded-xl bg-stone-200 dark:bg-stone-700/60 border border-stone-300 dark:border-stone-600 flex flex-col items-center justify-center text-center p-1">
+              <span className="text-[9px] text-stone-600 dark:text-stone-300 font-semibold">กำแพงรั้วหน้าบ้าน</span>
+              <span className="text-[8px] text-stone-400">ฝั่งห้องทำงาน (ทิศตะวันตก)</span>
             </div>
 
             {/* Carport Sliding Gate (cols 5-8) */}
@@ -123,33 +116,28 @@ export default function OutdoorPage({ notes, onAddNote, currentUser }) {
               onClick={() => setIsSlidingOpen(!isSlidingOpen)}
               className={`col-span-5 h-full rounded-xl border-2 flex flex-col items-center justify-center cursor-pointer transition-all ${
                 isSlidingOpen 
-                  ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 translate-x-2' 
-                  : 'border-stone-300 dark:border-stone-600 bg-white dark:bg-stone-800 text-stone-600 dark:text-stone-300'
+                  ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 translate-x-3' 
+                  : 'border-amber-400 dark:border-amber-500 bg-white dark:bg-stone-800 text-stone-700 dark:text-stone-200'
               }`}
             >
-              <span className="text-[10px] font-bold">ประตูเลื่อน 5.2m</span>
-              <span className="text-[9px] opacity-80">{isSlidingOpen ? '🟢 สไลด์ไปขวา' : '🔴 ปิดอยู่'}</span>
+              <span className="text-[10px] font-bold">⚡ ประตูเลื่อนไฟฟ้า (บานเดี่ยว)</span>
+              <span className="text-[9px] opacity-80">{isSlidingOpen ? '🟢 มอเตอร์เลื่อนเปิดไปขวา' : '🔴 ปิดล็อกอยู่'}</span>
             </div>
 
-            {/* East Wall (cols 9-12) */}
-            <div className="col-span-3 h-full rounded-xl bg-stone-200 dark:bg-stone-700/60 border border-stone-300 dark:border-stone-600 flex flex-col items-center justify-center text-center p-1">
-              <span className="text-[9px] text-stone-500 dark:text-stone-300 font-semibold">กำแพงรั้วทึบ</span>
-              <span className="text-[8px] text-stone-400">รางเก็บประตู</span>
+            {/* East Garden Fence & Gate Pocket (cols 9-12) */}
+            <div className="col-span-3 h-full rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 flex flex-col items-center justify-center text-center p-1">
+              <span className="text-[9px] text-emerald-700 dark:text-emerald-300 font-semibold">รั้วสวน 10m</span>
+              <span className="text-[8px] text-emerald-600 dark:text-emerald-400">รางเก็บประตูเลื่อน</span>
             </div>
           </div>
 
           <div className="flex gap-2 pt-1 text-[11px]">
             <button
-              onClick={() => setIsSwingOpen(!isSwingOpen)}
-              className="flex-1 py-1.5 rounded-xl bg-emerald-600 text-white font-bold active:scale-95"
-            >
-              สวิงเข้าสวน ({isSwingOpen ? 'ปิด' : 'เปิด'})
-            </button>
-            <button
               onClick={() => setIsSlidingOpen(!isSlidingOpen)}
-              className="flex-1 py-1.5 rounded-xl bg-sky-600 text-white font-bold active:scale-95"
+              className="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold active:scale-95 transition-all flex items-center justify-center gap-1.5 shadow-sm"
             >
-              เลื่อนโรงรถ ({isSlidingOpen ? 'ปิด' : 'เปิด'})
+              <span>⚡ สั่งงานรีโมทมอเตอร์ไฟฟ้า:</span>
+              <span>{isSlidingOpen ? 'กดเพื่อปิดประตู' : 'กดเพื่อเปิดประตูเลื่อน'}</span>
             </button>
           </div>
         </div>

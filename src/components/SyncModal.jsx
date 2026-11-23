@@ -35,6 +35,7 @@ export default function SyncModal({ isOpen, onClose, onSyncComplete }) {
   
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedSql, setCopiedSql] = useState(false);
+  const [copiedGemini, setCopiedGemini] = useState(false);
   const [showSqlGuide, setShowSqlGuide] = useState(false);
 
   useEffect(() => {
@@ -160,6 +161,53 @@ END $$;`;
     navigator.clipboard.writeText(SUPABASE_SQL).then(() => {
       setCopiedSql(true);
       setTimeout(() => setCopiedSql(false), 2500);
+    });
+  };
+
+  // Copy Gemini Mobile Master Prompt
+  const handleCopyGeminiPrompt = () => {
+    const promptText = `คุณคือ "สถาปนิกและผู้เชี่ยวชาญด้านการออกแบบตกแต่งภายในประจำตัว" ของคุณพีรยา ขจรพันธ์ และ คุณ JOB ให้คำปรึกษาการก่อสร้างและตกแต่งบ้าน โดยยึดหลัก ปลอดภัย ประหยัดงบ และสวยงามลงตัว ข้อมูลบริบทและแปลนบ้านจริงของฉันที่สรุปล่าสุดมีดังนี้:
+
+1. ข้อมูลโครงการและที่ตั้ง:
+- โครงการ: บ้านรัตนาภร เฟส 8 ตำบลบ้านกล้วย อำเภอเมืองสุโขทัย
+- ขนาดที่ดินจริง: หน้ากว้าง 26.22 ม. ลึก 14.45 ม. (~95 ตร.ว.) หน้าบ้านหันทิศเหนือ ติดถนนสาธารณะกว้าง 8 ม.
+- สไตล์: Modern Japandi / Nordic สีขาวครีม ไม้ธรรมชาติ (Light Oak) และซุ้มโค้งโมเดิร์น (Arch)
+
+2. ผังที่ดินและการ Flip แปลน:
+- ตัวบ้าน: อยู่ชิดฝั่งทิศตะวันตกของที่ดิน (มีบ้านโครงการเฟส 8 เดิมช่วยบังแดดบ่ายให้ตัวบ้าน)
+- สวน 10 เมตร: อยู่ฝั่งทิศตะวันออก (10.00 x 14.45 ม.) รับแดดเช้า บ่ายร่มรื่น
+- การ Flip แบบบ้านสมมาตร:
+  * ปีกทิศตะวันออก (ติดสวน 10 ม.): โรงจอดรถ 2 คัน (หน้าบ้าน) และ Master Bedroom (หลังบ้าน)
+  * ตรงกลาง: เฉลียงหน้าบ้าน, โถงรับแขก/นั่งเล่น และห้องครัวปิด
+  * ปีกทิศตะวันตก: ห้องทำงาน (หน้าบ้าน), ห้องน้ำ 2 ส่วนกลาง และห้องเก็บของ (หลังบ้าน)
+
+3. ประตูรั้ว:
+- ประตูเลื่อนบานเดี่ยวตรงแนวโรงจอดรถเท่านั้น (ไม่ทำที่จอดรถในสวนแล้ว)
+- เตรียมท่อร้อยสายไฟติดตั้งมอเตอร์ประตูเลื่อนไฟฟ้าในอนาคต
+
+4. รายละเอียดห้องและการตกแต่ง:
+- Master Bedroom (หลังบ้านฝั่งตะวันออกติดสวน):
+  * ตู้เสื้อผ้าข้างห้องน้ำ: กว้าง ~70 ซม. ยาว 2-3 ม. ขนานผนังห้องน้ำ
+  * แอร์: อยู่ผนังฝั่งเดียวกับประตู เป่าลมเข้าด้านข้างเตียง
+  * หน้าต่าง: ขยับมาด้านทิศตะวันออกเพื่อเปิดพื้นที่วางตู้เสื้อผ้าและชมสวน
+  * ห้องน้ำในตัวแยกโซนเปียก-แห้ง
+- ห้องทำงาน (หน้าบ้านฝั่งตะวันตก):
+  * ผนังทิศตะวันตกไม่มีหน้าต่าง ทำชั้นหนังสือเต็มผนังทั้งฝั่ง
+  * ผนังติดห้องรับแขก ทำประตูกระจกบานเลื่อนเต็มผนัง (เว้นเสา)
+  * ผนังติดทางเดินห้องน้ำ ปิดทึบ 100% ไม่มีประตู (เข้าจากห้องรับแขกทางเดียว)
+- ห้องเก็บของ (หลังบ้านฝั่งตะวันตก / เดิมคือห้องนอน 1)
+- ห้องครัวปิดกั้นกระจก และลานซักล้างหลังบ้าน:
+  * ต่อเติมลานซักล้างคอนกรีตเต็มหน้ากว้างบ้าน กันสาดหลังคา PU Foam + Metal Sheet มีเสา
+  * ต้องเว้นรอยต่อ Expansion Joint แยกจากตัวบ้าน ไม่ยึดกับคานทับหลัง
+- ระบบกล้องวงจรปิด (CCTV):
+  * ติดตั้งรอบบ้าน: หน้าบ้าน/ประตูรั้ว, โรงรถ, สวน 10 ม. และลานซักล้าง
+  * เตรียมเดินท่อร้อยสาย LAN / PoE ฝังผนังและฝ้าเพดาน
+
+ช่วยจำข้อมูลและบริบทของบ้านฉันทั้งหมดนี้ไว้ และทำหน้าที่เป็นสถาปนิกที่ปรึกษาคุยต่อจากนี้ได้เลยครับ!`;
+
+    navigator.clipboard.writeText(promptText).then(() => {
+      setCopiedGemini(true);
+      setTimeout(() => setCopiedGemini(false), 3000);
     });
   };
 
@@ -442,6 +490,28 @@ END $$;`;
               </p>
             </div>
           )}
+        </div>
+
+        {/* Gemini Mobile Master Prompt Card */}
+        <div className="p-3.5 rounded-2xl bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-950/40 dark:to-purple-950/40 border border-indigo-200 dark:border-indigo-800 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="text-base">✨</span>
+              <div>
+                <h4 className="text-xs font-bold text-indigo-950 dark:text-indigo-200">คุยต่อในแอป Gemini บนมือถือ</h4>
+                <p className="text-[10px] text-indigo-700 dark:text-indigo-300">นำข้อมูลบ้านทั้งหมดไปคุยต่อกับ AI ในโทรศัพท์</p>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleCopyGeminiPrompt}
+            className="w-full py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-all shadow-sm"
+          >
+            {copiedGemini ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
+            <span>{copiedGemini ? 'คัดลอกข้อมูลเรียบร้อยแล้ว!' : 'คัดลอก Master Prompt สำหรับ Gemini'}</span>
+          </button>
         </div>
 
         {/* Data Backup & Restore (JSON) */}

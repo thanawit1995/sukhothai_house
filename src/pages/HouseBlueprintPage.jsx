@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Home, Trees, LayoutGrid, Car, ChefHat, BedDouble, Bed, Armchair, Utensils, Bath, Camera, Plus, Edit3, Trash2, ZoomIn, RefreshCw, X, Check } from 'lucide-react';
+import { Home, Trees, LayoutGrid, Car, ChefHat, BedDouble, Bed, Armchair, Utensils, Bath, Camera, Plus, Edit3, Trash2, ZoomIn, RefreshCw, X, Check, FileText, Layers, Download } from 'lucide-react';
 import BottomSheet from '../components/BottomSheet';
 import ConfirmModal from '../components/ConfirmModal';
 import ImageViewerModal from '../components/ImageViewerModal';
@@ -94,28 +94,28 @@ const DEFAULT_HOTSPOTS = [
 const OUTDOOR_ZONES = [
   {
     id: 'zone_garden',
-    title: '🌿 สวนทิศตะวันตก 10 เมตร (~140 ตร.ม.)',
-    subtitle: 'พื้นที่ว่างติดห้องนอนใหญ่ (10.00 x 14.45 ม.)',
+    title: '🌿 สวนทิศตะวันออก 10 เมตร (~140 ตร.ม.)',
+    subtitle: 'พื้นที่ว่างติดห้องนอนใหญ่ & โรงรถ (10.00 x 14.45 ม.)',
     badge: 'โซนธรรมชาติ',
     image: './images/cadastral_survey.jpg',
     specs: [
       { label: 'ขนาดพื้นที่', value: 'หน้ากว้าง 10.00 ม. x ลึก 14.45 ม.' },
-      { label: 'ที่จอดรถเสริม', value: 'บล็อกหญ้า Eco Paver 3x5 ม.' },
-      { label: 'แดด & ลม', value: 'แดดบ่ายทิศตะวันตก' },
-      { label: 'ฟังก์ชัน', value: 'ปลูกไม้บังแดดให้ห้องนอนใหญ่' }
+      { label: 'แดด & ลม', value: 'แดดเช้าอบอุ่น บ่ายร่มเงาจากตัวบ้าน' },
+      { label: 'วิวจากห้องนอน', value: 'Master Bedroom เปิดรับวิวสวนเต็มตา' },
+      { label: 'ฟังก์ชัน', value: 'สวนพักผ่อนสีเขียวและลานกิจกรรม' }
     ]
   },
   {
-    id: 'zone_dual_gate',
-    title: '🚪 ระบบประตูรั้ว 2 บาน (Dual Gate System)',
-    subtitle: 'หน้ากว้าง 26.22 ม. ติดถนนสาธารณะ 8 ม.',
-    badge: 'ทางเข้าหลัก',
-    image: './images/perspective_dual_gate.jpg',
+    id: 'zone_gate',
+    title: '🚪 ประตูรั้วเลื่อนไฟฟ้าบานเดี่ยว (Electric Sliding Gate)',
+    subtitle: 'ประตูเดี่ยวตรงแนวโรงรถ เตรียมติดตั้งมอเตอร์ไฟฟ้า',
+    badge: 'ประตูหลักบานเดียว',
+    image: './images/perspective_japandi_warm.jpg',
     specs: [
-      { label: 'ประตูเลื่อนโรงรถ', value: 'กว้าง 5.20 ม. เลื่อนไปทิศตะวันออก' },
-      { label: 'ประตูสวนสวิงคู่', value: 'กว้าง 3.20 ม. (บานละ 1.60 ม.)' },
-      { label: 'การเปิดสวิง', value: 'สวิงเข้าสวนในมุม 90-100°' },
-      { label: 'แก้ปัญหาเสาบ้าน', value: 'รถเข้าสวนได้ตรง ไม่ติดเสาโรงรถ' }
+      { label: 'รูปแบบประตู', value: 'ประตูเลื่อนบานเดี่ยว (Single Sliding Gate)' },
+      { label: 'ตำแหน่ง', value: 'ปิดตรงแนวโรงจอดรถ 2 คัน' },
+      { label: 'ระบบมอเตอร์', value: 'เตรียมท่อร้อยสายไฟสำหรับมอเตอร์ไฟฟ้าในอนาคต' },
+      { label: 'การใช้สวน', value: 'ไม่ทำที่จอดรถในสวนแล้ว (ประตูเดียว)' }
     ]
   },
   {
@@ -128,7 +128,7 @@ const OUTDOOR_ZONES = [
       { label: 'ระดับพื้น', value: '+0.10 ม. เชื่อมต่อห้องครัว' },
       { label: 'ถังเก็บน้ำ', value: 'ถังสำรองน้ำ 1,500 ลิตร' },
       { label: 'ปั๊มน้ำ', value: 'ปั๊มน้ำอัตโนมัติแรงดันคงที่' },
-      { label: 'การตากผ้า', value: 'แดดบ่ายและลมใต้ ผ้าแห้งไว' }
+      { label: 'การต่อเติม', value: 'เว้นรอยต่อ Expansion Joint ไม่ยึดคานทับหลัง' }
     ]
   }
 ];
@@ -147,7 +147,7 @@ const INDOOR_ROOMS = [
       { label: 'ขนาดห้อง', value: '4.00 x 4.40 เมตร' },
       { label: 'ความสูงฝ้า', value: '3.00 เมตร โปร่งโล่ง' },
       { label: 'วัสดุพื้น', value: 'แกรนิตโต้ 60x60 ซม. (F1)' },
-      { label: 'ผนังตกแต่ง', value: 'ระแนงไม้ WPC ผนังทีวี (W4)' }
+      { label: 'การเชื่อมต่อ', value: 'ประตูกระจกบานเลื่อนสู่ห้องทำงาน' }
     ]
   },
   {
@@ -183,47 +183,195 @@ const INDOOR_ROOMS = [
   {
     id: 'room_master',
     title: 'ห้องนอนใหญ่ (Master Bedroom)',
-    subtitle: 'ห้องน้ำในตัว ทิศตะวันตกติดสวน',
+    subtitle: 'หลังบ้านฝั่งตะวันออก ติดสวนวิวธรรมชาติ',
     badge: 'ห้องนอนหลัก',
     icon: BedDouble,
     image: './images/interior_master.png',
     dimensions: '4.30 x 3.50 ม. (15.05 ตร.ม.)',
     specs: [
-      { label: 'ขนาดห้อง', value: '4.30 x 3.50 เมตร' },
-      { label: 'ห้องน้ำในตัว', value: 'ขนาด 1.70 x 3.00 ม. (ครบชุด)' },
-      { label: 'วัสดุพื้น', value: 'ไวนิล SPC 4mm นุ่มเท้า กันน้ำ' },
-      { label: 'การบังแดด', value: 'แนวต้นไม้สวน 10 ม. ช่วยกรองแดด' }
+      { label: 'ตู้เสื้อผ้าข้างห้องน้ำ', value: 'กว้าง ~70 ซม. ยาว 2-3 ม. ขนานผนังห้องน้ำ' },
+      { label: 'ตำแหน่งแอร์', value: 'ฝั่งเดียวกับประตู เป่าลมเข้าด้านข้างเตียง' },
+      { label: 'หน้าต่าง', value: 'ขยับมาทิศตะวันออก เพื่อเปิดพื้นที่วางตู้เสื้อผ้า' },
+      { label: 'ห้องน้ำในตัว', value: 'ขนาด 1.70 x 3.00 ม. (ครบชุด)' }
     ]
   },
   {
     id: 'room_bed2',
-    title: 'ห้องนอน 2 ซุ้มโค้ง (Bedroom 2)',
-    subtitle: 'ห้องนอนหน้าบ้าน หน้าต่างโค้ง 3 บาน',
-    badge: 'วิวหน้าบ้าน',
+    title: 'ห้องทำงาน (Home Office - เดิมห้องนอน 2)',
+    subtitle: 'หน้าบ้านฝั่งตะวันตก มีบ้านเฟส 8 บังแดดบ่าย',
+    badge: 'โซนทำงาน',
     icon: Bed,
     image: './images/interior_bedroom.png',
     dimensions: '4.00 x 4.40 ม. (17.6 ตร.ม.)',
     specs: [
-      { label: 'ขนาดห้อง', value: '4.00 x 4.40 เมตร (กว้างขวาง)' },
-      { label: 'ช่องแสง', value: 'หน้าต่างซุ้มโค้ง 3 บานติดกัน' },
-      { label: 'ทิศทางแดด', value: 'แดดเช้าทิศตะวันออก ห้องเย็นสบาย' },
-      { label: 'ความสูงฝ้า', value: '3.00 เมตร โปร่งโล่ง' }
+      { label: 'ผนังทิศตะวันตก', value: 'ไม่มีหน้าต่าง ทำชั้นหนังสือเต็มผนัง' },
+      { label: 'ผนังติดห้องรับแขก', value: 'ประตูกระจกบานเลื่อนเต็มผนัง (เว้นเสา)' },
+      { label: 'ผนังติดทางเดิน', value: 'ผนังทึบ ไม่มีประตู (เข้าจากห้องรับแขก)' },
+      { label: 'ขนาดห้อง', value: '4.00 x 4.40 เมตร โปร่งโล่ง' }
     ]
   },
   {
     id: 'room_bed1',
-    title: 'ห้องนอน 1 / ทำงาน (Bedroom 1)',
-    subtitle: 'ห้องนอนหลังบ้านฝั่งตะวันออก',
-    badge: 'อเนกประสงค์',
+    title: 'ห้องเก็บของ (Storage Room - เดิมห้องนอน 1)',
+    subtitle: 'หลังบ้านฝั่งตะวันตก เก็บของและสัมภาระ',
+    badge: 'พื้นที่เก็บของ',
     icon: Bed,
     image: './images/interior_dining.png',
     dimensions: '4.00 x 3.50 ม. (14.0 ตร.ม.)',
     specs: [
       { label: 'ขนาดห้อง', value: '4.00 x 3.50 เมตร' },
-      { label: 'ฟังก์ชันแปรผัน', value: 'ห้องนอนแขก / Home Office' },
-      { label: 'หน้าต่าง', value: 'เปิดรับลมทิศใต้และตะวันออก' },
-      { label: 'ความเงียบ', value: 'โซนส่วนตัวหลังบ้าน' }
+      { label: 'ฟังก์ชัน', value: 'ห้องเก็บของ / สัมภาระประจำบ้าน' },
+      { label: 'ตำแหน่ง', value: 'หลังบ้านฝั่งตะวันตก ติดบ้านเฟส 8' },
+      { label: 'วัสดุพื้น', value: 'ไวนิล SPC 4mm ทนรอยขีดข่วน' }
     ]
+  }
+];
+
+// Official Blueprints Database (45 Sheets Submission Set: HOUSING_K KHWAN นางสาวพีรยา ขจรพันธ์ 26-11-23.pdf)
+const OFFICIAL_BLUEPRINTS = [
+  {
+    id: 'bp_a102',
+    sheetNo: 'A-102',
+    title: 'ผังพื้นชั้นที่ 1 (Ground Floor Plan)',
+    category: 'layout',
+    scale: '1:75',
+    image: './images/drawings/A-102_Floor_Plan.png',
+    desc: 'ผังจัดสรรพื้นที่ภายใน 102.80 ตร.ม. พร้อมที่จอดรถ 2 คัน 3 นอน 2 น้ำ ฝ้าสูง 3.00 ม.'
+  },
+  {
+    id: 'bp_a301',
+    sheetNo: 'A-301',
+    title: 'รูปด้าน 1 - 2 (Front & Side Elevations)',
+    category: 'elevation',
+    scale: '1:75',
+    image: './images/drawings/A-301_Elevations_1_2.png',
+    desc: 'รูปด้านหน้าบ้านซุ้มโค้งโมเดิร์น พร้อมหน้าต่าง Arch 3 บาน และรูปด้านข้าง'
+  },
+  {
+    id: 'bp_a302',
+    sheetNo: 'A-302',
+    title: 'รูปด้าน 3 - 4 (Rear & Side Elevations)',
+    category: 'elevation',
+    scale: '1:75',
+    image: './images/drawings/A-302_Elevations_3_4.png',
+    desc: 'รูปด้านหลังบ้าน (ลานซักล้าง) และรูปด้านข้างฝั่งโรงจอดรถ'
+  },
+  {
+    id: 'bp_a201',
+    sheetNo: 'A-201',
+    title: 'รูปตัดอาคาร A - B (Building Sections)',
+    category: 'elevation',
+    scale: '1:75',
+    image: './images/drawings/A-201_Sections.png',
+    desc: 'รูปตัดตามยาวและขวาง แสดงระดับพื้น +0.50 ม., ฝ้า +3.00 ม., สันหลังคา +6.18 ม.'
+  },
+  {
+    id: 'bp_a101',
+    sheetNo: 'A-101',
+    title: 'ผังบริเวณและท่อระบายน้ำ (Site Plan)',
+    category: 'layout',
+    scale: '1:75',
+    image: './images/drawings/A-101_Site_Plan.png',
+    desc: 'ผังบริเวณแสดงตำแหน่งตัวบ้าน ระยะร่นตามกฎหมาย และท่อระบายน้ำรอบบ้าน'
+  },
+  {
+    id: 'bp_a104',
+    sheetNo: 'A-104',
+    title: 'ผังหลังคา (Roof Plan)',
+    category: 'layout',
+    scale: '1:75',
+    image: './images/drawings/A-104_Roof_Plan.png',
+    desc: 'หลังคาทรงปั้นหยา SCG ลอนเอลาบานา สโลป 25 องศา ชายคายื่น 0.85 ม.'
+  },
+  {
+    id: 'bp_a701',
+    sheetNo: 'A-701',
+    title: 'ผังไฟฟ้าแสงสว่าง & ซ่อนรางผ้าม่าน (Lighting Plan)',
+    category: 'mep',
+    scale: '1:75',
+    image: './images/drawings/A-701_Lighting_Plan.png',
+    desc: 'ผังโคมไฟ LED, ดรอปฝ้ารางผ้าม่านลึก 20 ซม. ที่ +3.20 ม., และตู้ MDB'
+  },
+  {
+    id: 'bp_a702',
+    sheetNo: 'A-702',
+    title: 'ผังเต้าเสียบ & จุดชาร์จ EV (Power Plan)',
+    category: 'mep',
+    scale: '1:75',
+    image: './images/drawings/A-702_Power_Plan.png',
+    desc: 'ผังเต้าเสียบไฟฟ้า, จุดชาร์จรถยนต์ไฟฟ้า EV ที่โรงรถ, แอร์ 4 เครื่อง, และเครื่องทำน้ำอุ่น'
+  },
+  {
+    id: 'bp_a601',
+    sheetNo: 'A-601',
+    title: 'แบบขยายประตู 1 - 5 (Door Schedule)',
+    category: 'detail',
+    scale: '1:25',
+    image: './images/drawings/A-601_Door_Schedule.png',
+    desc: 'ตารางขนาดและสเปกประตูทางเข้าซุ้มโค้ง, บานเลื่อนครัว, และประตู UPVC'
+  },
+  {
+    id: 'bp_a602',
+    sheetNo: 'A-602',
+    title: 'แบบขยายหน้าต่าง 1 - 8 (Window Schedule)',
+    category: 'detail',
+    scale: '1:25',
+    image: './images/drawings/A-602_Window_Schedule.png',
+    desc: 'ตารางขนาดหน้าต่างซุ้มโค้ง 3 บาน, บานเลื่อนอลูมิเนียม, และบานกระทุ้ง'
+  },
+  {
+    id: 'bp_a501',
+    sheetNo: 'A-501',
+    title: 'แบบขยายห้องน้ำ 1 & 2 (Bathroom Details)',
+    category: 'detail',
+    scale: '1:50',
+    image: './images/drawings/A-501_Bathroom_Details.png',
+    desc: 'แปลนและรูปตัดห้องน้ำ 1 (Master) และห้องน้ำ 2 แยกเปียก-แห้ง กระจกเทมเปอร์ 10 มม.'
+  },
+  {
+    id: 'bp_a806',
+    sheetNo: 'A-806',
+    title: 'แบบขยายรั้วหน้าบ้าน & ผังรั้ว (Fence Details)',
+    category: 'detail',
+    scale: '1:50',
+    image: './images/drawings/A-806_Fence_Details.png',
+    desc: 'รั้วกึ่งโปร่งหน้าบ้านสูง 1.60 ม. ระแนงเหล็กขาว พร้อมช่องทิ้งขยะสำเร็จรูป'
+  },
+  {
+    id: 'bp_a807',
+    sheetNo: 'A-807',
+    title: 'แบบขยายประตูเลื่อนโรงรถ (Sliding Gate)',
+    category: 'detail',
+    scale: '1:25',
+    image: './images/drawings/A-807_Gate_Details.png',
+    desc: 'ประตูเลื่อนเหล็กกล่องกว้าง 5.15 ม. สูง 1.50 ม. ซี่ระแนง @7.5 ซม. ล้อคู่ Twin Roller'
+  },
+  {
+    id: 'bp_s05',
+    sheetNo: 'S-05',
+    title: 'ผังฐานราก - เสาตอม่อ (Foundation Plan)',
+    category: 'structure',
+    scale: '1:100',
+    image: './images/drawings/S-05_Foundation_Plan.png',
+    desc: 'ผังเข็มเจาะ Dia 0.35 ม. รับน้ำหนัก >= 25 ตัน/ต้น และฐานราก F1'
+  },
+  {
+    id: 'bp_s06',
+    sheetNo: 'S-06',
+    title: 'ผังคาน - พื้นชั้นที่ 1 (Beam Framing Plan)',
+    category: 'structure',
+    scale: '1:100',
+    image: './images/drawings/S-06_Beam_Floor_Plan.png',
+    desc: 'ผังคาน ค.ส.ล. B1-B4 และแผ่นพื้นสำเร็จรูป PS คอนกรีตกำลังอัด 280 ksc'
+  },
+  {
+    id: 'bp_a001',
+    sheetNo: 'A-001',
+    title: 'สารบัญแบบ & ตารางวัสดุ (Finishing Schedule)',
+    category: 'detail',
+    scale: 'NTS',
+    image: './images/drawings/A-001_List_and_Finishes.png',
+    desc: 'ตารางสเปกวัสดุพื้น F1-F5, ผนัง 1-4, ฝ้าเพดาน 1-4 ตามแบบก่อสร้างทางการ'
   }
 ];
 
@@ -231,7 +379,8 @@ export default function HouseBlueprintPage({ notes, onAddNote, currentUser }) {
   const isJob = currentUser === 'JOB';
 
   // Sub-tabs
-  const [subTab, setSubTab] = useState('house3d'); // 'house3d' | 'outdoor' | 'indoor'
+  const [subTab, setSubTab] = useState('house3d'); // 'house3d' | 'outdoor' | 'indoor' | 'blueprints'
+  const [bpCategory, setBpCategory] = useState('all'); // 'all' | 'layout' | 'elevation' | 'mep' | 'detail' | 'structure'
   const [activeItem, setActiveItem] = useState(null);
 
   // House Customization States (Req 4)
@@ -360,31 +509,39 @@ export default function HouseBlueprintPage({ notes, onAddNote, currentUser }) {
   return (
     <div className="space-y-4 pb-24 max-w-md mx-auto px-4 pt-3">
       
-      {/* Sub-Tabs Control Pills (Req 7) */}
-      <div className="flex p-1 bg-amber-100/70 dark:bg-stone-900 rounded-2xl text-xs font-bold text-stone-600 dark:text-stone-300 shadow-xs border border-transparent dark:border-stone-800">
+      {/* Sub-Tabs Control Pills */}
+      <div className="grid grid-cols-4 p-1 bg-amber-100/70 dark:bg-stone-900 rounded-2xl text-[11px] font-bold text-stone-600 dark:text-stone-300 shadow-xs border border-transparent dark:border-stone-800 gap-0.5">
         <button
           onClick={() => setSubTab('house3d')}
-          className={`flex-1 py-2 rounded-xl transition-all ${
+          className={`py-2 rounded-xl transition-all text-center ${
             subTab === 'house3d' ? 'bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 shadow-xs' : 'hover:text-stone-900 dark:hover:text-stone-100'
           }`}
         >
-          🏠 ตัวบ้าน 3D
+          🏠 3D
         </button>
         <button
           onClick={() => setSubTab('outdoor')}
-          className={`flex-1 py-2 rounded-xl transition-all ${
+          className={`py-2 rounded-xl transition-all text-center ${
             subTab === 'outdoor' ? 'bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 shadow-xs' : 'hover:text-stone-900 dark:hover:text-stone-100'
           }`}
         >
-          🌳 สวน & รั้ว 10m
+          🌳 สวน
         </button>
         <button
           onClick={() => setSubTab('indoor')}
-          className={`flex-1 py-2 rounded-xl transition-all ${
+          className={`py-2 rounded-xl transition-all text-center ${
             subTab === 'indoor' ? 'bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 shadow-xs' : 'hover:text-stone-900 dark:hover:text-stone-100'
           }`}
         >
-          🛋️ แปลนในบ้าน
+          🛋️ ผังห้อง
+        </button>
+        <button
+          onClick={() => setSubTab('blueprints')}
+          className={`py-2 rounded-xl transition-all text-center ${
+            subTab === 'blueprints' ? 'bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 shadow-xs' : 'hover:text-stone-900 dark:hover:text-stone-100'
+          }`}
+        >
+          📐 แบบ 2D
         </button>
       </div>
 
@@ -633,18 +790,18 @@ export default function HouseBlueprintPage({ notes, onAddNote, currentUser }) {
           {/* Floorplan Banner with Click-to-Zoom (Req 2) */}
           <div className="bg-stone-900 text-white p-4 rounded-3xl shadow-sm space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400">ผังพื้นที่ภายใน 102.80 ตร.ม.</span>
-              <span className="text-[10px] bg-amber-500/20 text-amber-300 font-bold px-2 py-0.5 rounded-full">
-                3 นอน 2 น้ำ
+              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400">ผังพื้นทางการ A-102 (102.80 ตร.ม.)</span>
+              <span className="text-[10px] bg-emerald-500/20 text-emerald-300 font-bold px-2 py-0.5 rounded-full border border-emerald-500/30">
+                ฉบับยื่นขออนุญาต
               </span>
             </div>
 
             <div 
-              onClick={() => setViewingImage({ src: './images/architect_floorplan.jpg', alt: 'แปลนสถาปัตยกรรมชั้น 1' })}
+              onClick={() => setViewingImage({ src: './images/architect_floorplan.jpg', alt: 'ผังพื้นชั้นที่ 1 (แบบ A-102 ฉบับยื่นขออนุญาต)' })}
               className="rounded-2xl overflow-hidden border border-stone-700 bg-stone-950 cursor-pointer relative group"
               title="แตะเพื่อดูภาพแปลนเต็มจอ & บันทึก"
             >
-              <img src="./images/architect_floorplan.jpg" alt="Floorplan OP 1" className="w-full h-auto object-contain" />
+              <img src="./images/architect_floorplan.jpg" alt="Floorplan A-102 Official" className="w-full h-auto object-contain" />
               <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
                 <span className="text-xs bg-black/70 text-white px-3 py-1 rounded-full flex items-center gap-1 font-bold">
                   <ZoomIn className="w-3.5 h-3.5" /> ดูแปลนเต็ม & เซฟ
@@ -653,7 +810,7 @@ export default function HouseBlueprintPage({ notes, onAddNote, currentUser }) {
             </div>
 
             <p className="text-[10px] text-stone-400 text-center">
-              แปลนสถาปัตยกรรม (OP 1) ฝ้าเพดานสูง 3.00 เมตร โปร่งโล่ง (แตะรูปเพื่อดูเต็มจอ)
+              แบบสถาปัตย์ A-102 ฉบับยื่นขออนุญาต (Draft Final For Sub.) ฝ้าสูง 3.00 ม. (แตะรูปเพื่อดูเต็มจอ)
             </p>
           </div>
 
@@ -691,6 +848,101 @@ export default function HouseBlueprintPage({ notes, onAddNote, currentUser }) {
                 );
               })}
             </div>
+          </div>
+
+        </div>
+      )}
+
+      {/* ================= SUB-TAB 4: OFFICIAL BLUEPRINTS 2D (Draft Final) ================= */}
+      {subTab === 'blueprints' && (
+        <div className="space-y-3.5 animate-fade-in">
+          
+          {/* Header Info Banner */}
+          <div className="bg-stone-900 text-white p-4 rounded-3xl shadow-sm space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400">
+                ชุดแบบก่อสร้างฉบับสมบูรณ์ (45 แผ่น)
+              </span>
+              <span className="text-[10px] bg-emerald-500/20 text-emerald-300 font-bold px-2 py-0.5 rounded-full border border-emerald-500/30">
+                Draft Final For Sub.
+              </span>
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+                <FileText className="w-4 h-4 text-amber-400" />
+                แบบสถาปัตยกรรม & โครงสร้างทางการ
+              </h3>
+              <p className="text-[11px] text-stone-300 leading-relaxed mt-1">
+                ผู้ออกแบบ UD Architect Studio โดย สถ. นายปฐพงศ์ วงศ์สุข (ภ-สถ 13106) และ วศ. นายระพีพัฒน์ บุญก่อ (ภย. 63841) แตะที่รูปเพื่อขยายดูรายละเอียดและบันทึก
+              </p>
+            </div>
+          </div>
+
+          {/* Category Filter Pills */}
+          <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar text-[11px] font-bold">
+            {[
+              { id: 'all', label: 'ทั้งหมด (16)' },
+              { id: 'layout', label: '📐 ผังพื้น & บริเวณ' },
+              { id: 'elevation', label: '🏠 รูปด้าน & รูปตัด' },
+              { id: 'mep', label: '⚡ ระบบไฟ & EV' },
+              { id: 'detail', label: '🚪 ประตู หน้าต่าง รั้ว' },
+              { id: 'structure', label: '🏗️ ฐานราก & โครงสร้าง' }
+            ].map(cat => (
+              <button
+                key={cat.id}
+                onClick={() => setBpCategory(cat.id)}
+                className={`px-3 py-1.5 rounded-full whitespace-nowrap transition-all ${
+                  bpCategory === cat.id
+                    ? 'bg-amber-500 text-stone-950 shadow-xs'
+                    : 'bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-300 border border-stone-200 dark:border-stone-800'
+                }`}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Blueprints Grid */}
+          <div className="space-y-3">
+            {OFFICIAL_BLUEPRINTS
+              .filter(bp => bpCategory === 'all' || bp.category === bpCategory)
+              .map(bp => (
+                <div
+                  key={bp.id}
+                  onClick={() => setViewingImage({ src: bp.image, alt: `${bp.sheetNo}: ${bp.title}` })}
+                  className="p-3 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 hover:border-amber-400 dark:hover:border-amber-500 transition-all cursor-pointer shadow-xs group"
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <span className="px-2 py-0.5 rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-black text-xs">
+                        {bp.sheetNo}
+                      </span>
+                      <h4 className="text-xs font-bold text-stone-800 dark:text-stone-100">{bp.title}</h4>
+                    </div>
+                    <span className="text-[10px] text-stone-400 font-bold bg-stone-100 dark:bg-stone-800 px-2 py-0.5 rounded-full">
+                      {bp.scale}
+                    </span>
+                  </div>
+
+                  <div className="relative rounded-2xl overflow-hidden border border-stone-200 dark:border-stone-800 bg-stone-950 mb-2">
+                    <img
+                      src={bp.image}
+                      alt={bp.title}
+                      className="w-full h-44 object-contain group-hover:scale-102 transition-transform duration-300"
+                      loading="lazy"
+                    />
+                    <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                      <span className="text-xs bg-black/75 text-white px-3 py-1.5 rounded-full flex items-center gap-1.5 font-bold shadow-md">
+                        <ZoomIn className="w-3.5 h-3.5" /> แตะเพื่อดูแบบเต็มจอ
+                      </span>
+                    </div>
+                  </div>
+
+                  <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-relaxed">
+                    {bp.desc}
+                  </p>
+                </div>
+              ))}
           </div>
 
         </div>
