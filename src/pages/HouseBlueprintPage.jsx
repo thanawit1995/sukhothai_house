@@ -1,269 +1,137 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
-import { Home, Trees, LayoutGrid, Car, ChefHat, BedDouble, Bed, Armchair, Utensils, Bath, Camera, Plus, Edit3, Trash2, ZoomIn, RefreshCw, X, Check, FileText, Layers, Download } from 'lucide-react';
+import {
+  Camera,
+  Plus,
+  ZoomIn,
+  RefreshCw,
+  X,
+  FileText,
+  DoorOpen,
+  Compass,
+  Layers
+} from 'lucide-react';
 import BottomSheet from '../components/BottomSheet';
 import ConfirmModal from '../components/ConfirmModal';
 import ImageViewerModal from '../components/ImageViewerModal';
+import MirroredHouseSvgBase from '../components/MirroredHouseSvgBase';
+import CctvInternetTab from '../components/CctvInternetTab';
+import ElectricalSystemTab from '../components/ElectricalSystemTab';
+const House3DScene = lazy(() => import('../components/House3DScene'));
 import { StorageService } from '../lib/storage';
+import {
+  NEW_PLAN_ROOMS,
+  RECOMMENDED_CAMERAS,
+  RECOMMENDED_MESH
+} from '../data/housePlanData';
 
-// Default Contemporary House Hotspots
+// Updated Default Hotspots matching the Mirrored Modern Japandi Layout
 const DEFAULT_HOTSPOTS = [
   {
-    id: 'hp_porch',
+    id: 'hp_office_west',
     number: '1',
-    x: 20,
-    y: 54,
-    title: 'ซุ้มเฉลียงทางเข้าหน้าบ้าน (Arched Porch)',
-    subtitle: 'เฉลียงยกระดับ +0.40 ม. ซุ้มโค้งโมเดิร์น',
-    badge: 'ดีไซน์โครงการ',
+    x: 22,
+    y: 58,
+    title: 'ห้องทำงาน (Home Office — ปีกตะวันตก)',
+    subtitle: 'ผนังตะวันตกทึบบิวท์อินชั้นหนังสือ + ประตูกระจก 4 บาน',
+    badge: 'ปรับจากห้องนอน 2',
     image: './images/project_contemporary_house.png',
     specs: [
-      { label: 'ขนาดเฉลียง', value: '3.40 x 1.30 เมตร' },
-      { label: 'ระดับพื้น', value: '+0.40 ม. (บันได 2 ขั้น)' },
-      { label: 'ผิวสัมผัส', value: 'แกรนิตโต้กันลื่น R10' },
-      { label: 'แสงสว่าง', value: 'โคมไฟกิ่งซุ้มเฉลียง Warm White' }
+      { label: 'ขนาดห้อง', value: '4.00 × 3.90 ม. (15.6 ตร.ม.)' },
+      { label: 'ผนังตะวันตก', value: 'ก่อทึบบิวท์อินชั้นหนังสือเต็มผนัง กันแดดบ่าย' },
+      { label: 'ผนังเชื่อมรับแขก', value: 'ประตูกระจกบานเลื่อน 4 บาน (3.10 ม.)' },
+      { label: 'ศูนย์กลางระบบ', value: 'วาง ISP Wi-Fi 6 Router + Tapo H500 + UPS' }
+    ]
+  },
+  {
+    id: 'hp_porch_open',
+    number: '2',
+    x: 48,
+    y: 56,
+    title: 'เฉลียงหน้าบ้านเปิดโล่ง + ประตูไม้ทึบหลัก',
+    subtitle: 'หันหน้าทิศเหนือร่มตลอดวัน เชื่อมโรงจอดรถโปร่งโล่ง',
+    badge: 'โซนต้อนรับ',
+    image: './images/project_contemporary_house.png',
+    specs: [
+      { label: 'ขนาดเฉลียง', value: '4.00 × 1.30 ม. (เปิดโล่งไม่กั้นผนังทึบ)' },
+      { label: 'ประตูทางเข้าหลัก', value: 'ประตูไม้ทึบหลักกว้าง 1.60 ม. ปลอดภัยเป็นส่วนตัว' },
+      { label: 'ระดับพื้นในบ้าน', value: '+0.50 ม. (ฝ้าเพดานสูงโปร่ง 3.00 ม.)' }
+    ]
+  },
+  {
+    id: 'hp_carport_east',
+    number: '3',
+    x: 74,
+    y: 56,
+    title: 'โรงจอดรถ 2 คัน + ประตูเลื่อนเดี่ยว 6.00 ม.',
+    subtitle: 'ปีกตะวันออกติดสวน จอดรถ 2 คันสบาย',
+    badge: 'ปีกตะวันออก',
+    image: './images/perspective_japandi_warm.jpg',
+    specs: [
+      { label: 'ขนาดโรงรถ', value: '6.00 × 5.70 ม. (ค.ส.ล. ขัดหยาบ +0.10 ม.)' },
+      { label: 'ประตูรั้วหน้าบ้าน', value: 'ประตูเลื่อนบานเดี่ยว 6.00 ม. สไลด์เก็บไปทางสวน' },
+      { label: 'งานระบบรองรับ', value: 'จุด EV Charger + ท่อไฟมอเตอร์ประตูรั้ว + กล้อง C1/C2' }
+    ]
+  },
+  {
+    id: 'hp_garden_east',
+    number: '4',
+    x: 88,
+    y: 66,
+    title: 'พื้นที่สวนฝั่งตะวันออก 10.03 × 14.45 ม.',
+    subtitle: 'พื้นที่สีเขียว ~140 ตร.ม. ติดห้องนอนใหญ่',
+    badge: 'วิวสวนยามเช้า',
+    image: './images/cadastral_survey.jpg',
+    specs: [
+      { label: 'ขนาดสวน', value: '10.03 × 14.45 ม. (~140 ตร.ม.)' },
+      { label: 'ทิศทางแสงแดด', value: 'รับแดดเช้าอบอุ่น ช่วงบ่ายร่มเงาตัวบ้านบังแดด' },
+      { label: 'ความปลอดภัย', value: 'กล้อง Tapo C520WS (C3) หมุน 360° คุมทั่วสวน' }
     ]
   },
   {
     id: 'hp_roof',
-    number: '2',
+    number: '5',
     x: 52,
-    y: 22,
+    y: 24,
     title: 'หลังคาปั้นหยา SCG ลอนเอลาบานา 25°',
-    subtitle: 'ทรงปั้นหยาร่วมสมัย ระดับสันหลังคา +6.18 ม.',
+    subtitle: 'ชายคายื่น 0.85 ม. ระดับท้องชายคา H=3.60 ม.',
     badge: 'โครงสร้างหลังคา',
     image: './images/project_contemporary_house.png',
     specs: [
-      { label: 'ชนิดกระเบื้อง', value: 'SCG ลอนเอลาบานา' },
-      { label: 'สีหลังคา', value: 'เทาแทนทาลัม (Tantalum Grey)' },
-      { label: 'ความลาดชัน', value: '25 องศา ระบายน้ำไว' },
-      { label: 'ระแนงใต้ชายคา', value: 'กรุไม้เทียมสีอบอุ่นตามแบบ' }
-    ]
-  },
-  {
-    id: 'hp_windows',
-    number: '3',
-    x: 20,
-    y: 64,
-    title: 'หน้าต่างซุ้มโค้ง Arch ห้องนอน 2 (หน้าบ้าน)',
-    subtitle: 'รับแดดยามเช้าทิศตะวันออก',
-    badge: 'เอกลักษณ์บ้าน',
-    image: './images/project_contemporary_house.png',
-    specs: [
-      { label: 'ช่องแสง', value: 'บานโค้ง Arch สไตล์คอนเทมโพรารี' },
-      { label: 'กรอบเฟรม', value: 'อลูมิเนียมลายไม้ธรรมชาติ' },
-      { label: 'กระจก', value: 'กระจกใสตัดแสง 6 มม.' },
-      { label: 'ทิศทาง', value: 'ทิศเหนือ รับแสงธรรมชาติ ไม่ร้อน' }
-    ]
-  },
-  {
-    id: 'hp_carport',
-    number: '4',
-    x: 55,
-    y: 56,
-    title: 'โรงจอดรถในร่ม 2 คัน (Carport ซุ้มโค้ง)',
-    subtitle: 'เสาช่วงกว้าง 5.55 ม. จอดรถ 2 คันสบาย',
-    badge: 'ปีกทิศตะวันตก',
-    image: './images/project_contemporary_house.png',
-    specs: [
-      { label: 'ขนาดโรงรถ', value: 'กว้างเสา 5.55 ม. x ลึก 6.00 ม.' },
-      { label: 'ระดับพื้น', value: '+0.10 ม. (ค.ส.ล. ขัดหยาบ)' },
-      { label: 'ซุ้มโค้ง', value: 'เสาคอนกรีตซุ้ม Arch สไตล์โครงการ' },
-      { label: 'รถจอด', value: 'รองรับรถ SUV / Sedan 2 คัน' }
-    ]
-  },
-  {
-    id: 'hp_finish',
-    number: '5',
-    x: 82,
-    y: 60,
-    title: 'ผนังฉาบเรียบขาวนวล & งานไม้กรุชายคา',
-    subtitle: 'โทนสว่าง สะอาดตา สไตล์ Contemporary',
-    badge: 'ผิวอาคาร',
-    image: './images/project_contemporary_house.png',
-    specs: [
-      { label: 'สีผนัง', value: 'ขาวนวลประกายมุก ทนแดดฝน' },
-      { label: 'งานไม้', value: 'ระแนงไม้กรุชายคาโทนอุ่น' },
-      { label: 'ฐานล่าง', value: 'ตัดขอบสีเทาป้องกันคราบเปื้อน' },
-      { label: 'แสงไฟผนัง', value: 'ไฟส่องขึ้น-ลง Cylinder Wall Lamp' }
+      { label: 'ชนิดกระเบื้อง', value: 'SCG ลอนเอลาบานา สีเทาแทนทาลัม' },
+      { label: 'ชายคายื่น', value: '0.85 ม. รอบบ้าน (ติดปลั๊ก WP ซ่อนอะแดปเตอร์กล้อง 5 จุด)' },
+      { label: 'ฉนวนกันความร้อน', value: 'แนะนำปู Stay Cool 75–150 มม. เหนือฝ้า' }
     ]
   }
 ];
 
-// Outdoor Zones
-const OUTDOOR_ZONES = [
-  {
-    id: 'zone_garden',
-    title: '🌿 สวนทิศตะวันออก 10 เมตร (~140 ตร.ม.)',
-    subtitle: 'พื้นที่ว่างติดห้องนอนใหญ่ & โรงรถ (10.00 x 14.45 ม.)',
-    badge: 'โซนธรรมชาติ',
-    image: './images/cadastral_survey.jpg',
-    specs: [
-      { label: 'ขนาดพื้นที่', value: 'หน้ากว้าง 10.00 ม. x ลึก 14.45 ม.' },
-      { label: 'แดด & ลม', value: 'แดดเช้าอบอุ่น บ่ายร่มเงาจากตัวบ้าน' },
-      { label: 'วิวจากห้องนอน', value: 'Master Bedroom เปิดรับวิวสวนเต็มตา' },
-      { label: 'ฟังก์ชัน', value: 'สวนพักผ่อนสีเขียวและลานกิจกรรม' }
-    ]
-  },
-  {
-    id: 'zone_gate',
-    title: '🚪 ประตูรั้วเลื่อนไฟฟ้าบานเดี่ยว (Electric Sliding Gate)',
-    subtitle: 'ประตูเดี่ยวตรงแนวโรงรถ เตรียมติดตั้งมอเตอร์ไฟฟ้า',
-    badge: 'ประตูหลักบานเดียว',
-    image: './images/perspective_japandi_warm.jpg',
-    specs: [
-      { label: 'รูปแบบประตู', value: 'ประตูเลื่อนบานเดี่ยว (Single Sliding Gate)' },
-      { label: 'ตำแหน่ง', value: 'ปิดตรงแนวโรงจอดรถ 2 คัน' },
-      { label: 'ระบบมอเตอร์', value: 'เตรียมท่อร้อยสายไฟสำหรับมอเตอร์ไฟฟ้าในอนาคต' },
-      { label: 'การใช้สวน', value: 'ไม่ทำที่จอดรถในสวนแล้ว (ประตูเดียว)' }
-    ]
-  },
-  {
-    id: 'zone_washing',
-    title: '🧺 ลานซักล้าง & ระบบน้ำหลังบ้าน',
-    subtitle: 'หันหน้าทิศใต้ รับลมมรสุมเต็มๆ',
-    badge: 'งานระบบ',
-    image: './images/interior_kitchen.png',
-    specs: [
-      { label: 'ระดับพื้น', value: '+0.10 ม. เชื่อมต่อห้องครัว' },
-      { label: 'ถังเก็บน้ำ', value: 'ถังสำรองน้ำ 1,500 ลิตร' },
-      { label: 'ปั๊มน้ำ', value: 'ปั๊มน้ำอัตโนมัติแรงดันคงที่' },
-      { label: 'การต่อเติม', value: 'เว้นรอยต่อ Expansion Joint ไม่ยึดคานทับหลัง' }
-    ]
-  }
-];
-
-// Indoor Rooms
-const INDOOR_ROOMS = [
-  {
-    id: 'room_living',
-    title: 'โถงรับแขก & นั่งเล่น (Living Area)',
-    subtitle: 'เพดานสูง 3.00 ม. โปร่งโล่ง',
-    badge: 'โซนต้อนรับ',
-    icon: Armchair,
-    image: './images/interior_living.png',
-    dimensions: '4.00 x 4.40 ม. (17.6 ตร.ม.)',
-    specs: [
-      { label: 'ขนาดห้อง', value: '4.00 x 4.40 เมตร' },
-      { label: 'ความสูงฝ้า', value: '3.00 เมตร โปร่งโล่ง' },
-      { label: 'วัสดุพื้น', value: 'แกรนิตโต้ 60x60 ซม. (F1)' },
-      { label: 'การเชื่อมต่อ', value: 'ประตูกระจกบานเลื่อนสู่ห้องทำงาน' }
-    ]
-  },
-  {
-    id: 'room_dining',
-    title: 'โซนทานอาหาร (Dining Area)',
-    subtitle: 'เชื่อมต่อห้องนั่งเล่นแบบ Open-Plan',
-    badge: 'ครอบครัว',
-    icon: Utensils,
-    image: './images/interior_dining.png',
-    dimensions: '4.00 x 3.00 ม. (12.0 ตร.ม.)',
-    specs: [
-      { label: 'ขนาดห้อง', value: '4.00 x 3.00 เมตร' },
-      { label: 'ความจุ', value: 'โต๊ะทานอาหาร 6 ที่นั่ง' },
-      { label: 'ทางเชื่อม', value: 'ซุ้มโค้ง Archway ไปห้องนอน' },
-      { label: 'แสงสว่าง', value: 'โคมไฟแขวนสไตล์ร่วมสมัย' }
-    ]
-  },
-  {
-    id: 'room_kitchen',
-    title: 'ห้องครัวปิด (Kitchen)',
-    subtitle: 'ประตูกระจกบานเลื่อนกั้นกลิ่นอาหาร',
-    badge: 'ครัวไทย-ฝรั่ง',
-    icon: ChefHat,
-    image: './images/interior_kitchen.png',
-    dimensions: '4.00 x 2.50 ม. (10.0 ตร.ม.)',
-    specs: [
-      { label: 'ขนาดห้อง', value: '4.00 x 2.50 เมตร' },
-      { label: 'เคาน์เตอร์', value: 'เคาน์เตอร์ปูนกรุกระเบื้อง' },
-      { label: 'การระบายกลิ่น', value: 'หน้าต่าง 2 ด้าน + พัดลมดูด' },
-      { label: 'ประตูหลังบ้าน', value: 'เปิดออกสู่ลานซักล้าง' }
-    ]
-  },
-  {
-    id: 'room_master',
-    title: 'ห้องนอนใหญ่ (Master Bedroom)',
-    subtitle: 'หลังบ้านฝั่งตะวันออก ติดสวนวิวธรรมชาติ',
-    badge: 'ห้องนอนหลัก',
-    icon: BedDouble,
-    image: './images/interior_master.png',
-    dimensions: '4.30 x 3.50 ม. (15.05 ตร.ม.)',
-    specs: [
-      { label: 'ตู้เสื้อผ้าข้างห้องน้ำ', value: 'กว้าง ~70 ซม. ยาว 2-3 ม. ขนานผนังห้องน้ำ' },
-      { label: 'ตำแหน่งแอร์', value: 'ฝั่งเดียวกับประตู เป่าลมเข้าด้านข้างเตียง' },
-      { label: 'หน้าต่าง', value: 'ขยับมาทิศตะวันออก เพื่อเปิดพื้นที่วางตู้เสื้อผ้า' },
-      { label: 'ห้องน้ำในตัว', value: 'ขนาด 1.70 x 3.00 ม. (ครบชุด)' }
-    ]
-  },
-  {
-    id: 'room_bed2',
-    title: 'ห้องทำงาน (Home Office - เดิมห้องนอน 2)',
-    subtitle: 'หน้าบ้านฝั่งตะวันตก มีบ้านเฟส 8 บังแดดบ่าย',
-    badge: 'โซนทำงาน',
-    icon: Bed,
-    image: './images/interior_bedroom.png',
-    dimensions: '4.00 x 4.40 ม. (17.6 ตร.ม.)',
-    specs: [
-      { label: 'ผนังทิศตะวันตก', value: 'ไม่มีหน้าต่าง ทำชั้นหนังสือเต็มผนัง' },
-      { label: 'ผนังติดห้องรับแขก', value: 'ประตูกระจกบานเลื่อนเต็มผนัง (เว้นเสา)' },
-      { label: 'ผนังติดทางเดิน', value: 'ผนังทึบ ไม่มีประตู (เข้าจากห้องรับแขก)' },
-      { label: 'ขนาดห้อง', value: '4.00 x 4.40 เมตร โปร่งโล่ง' }
-    ]
-  },
-  {
-    id: 'room_bed1',
-    title: 'ห้องเก็บของ (Storage Room - เดิมห้องนอน 1)',
-    subtitle: 'หลังบ้านฝั่งตะวันตก เก็บของและสัมภาระ',
-    badge: 'พื้นที่เก็บของ',
-    icon: Bed,
-    image: './images/interior_dining.png',
-    dimensions: '4.00 x 3.50 ม. (14.0 ตร.ม.)',
-    specs: [
-      { label: 'ขนาดห้อง', value: '4.00 x 3.50 เมตร' },
-      { label: 'ฟังก์ชัน', value: 'ห้องเก็บของ / สัมภาระประจำบ้าน' },
-      { label: 'ตำแหน่ง', value: 'หลังบ้านฝั่งตะวันตก ติดบ้านเฟส 8' },
-      { label: 'วัสดุพื้น', value: 'ไวนิล SPC 4mm ทนรอยขีดข่วน' }
-    ]
-  }
-];
-
-// Official Blueprints Database (45 Sheets Submission Set: HOUSING_K KHWAN นางสาวพีรยา ขจรพันธ์ 26-11-23.pdf)
 const OFFICIAL_BLUEPRINTS = [
   {
     id: 'bp_a102',
     sheetNo: 'A-102',
-    title: 'ผังพื้นชั้นที่ 1 (Ground Floor Plan)',
+    title: 'ผังพื้นชั้นที่ 1 (Ground Floor Plan — ก่อน Mirror)',
     category: 'layout',
     scale: '1:75',
     image: './images/drawings/A-102_Floor_Plan.png',
-    desc: 'ผังจัดสรรพื้นที่ภายใน 102.80 ตร.ม. พร้อมที่จอดรถ 2 คัน 3 นอน 2 น้ำ ฝ้าสูง 3.00 ม.'
+    desc: 'ผังจัดสรรพื้นที่ฉบับยื่นขออนุญาตเดิม (ตัวบ้าน 14.00×10.20 ม.) ก่อนกลับด้านซ้าย-ขวาตามผังใหม่'
   },
   {
-    id: 'bp_a301',
-    sheetNo: 'A-301',
-    title: 'รูปด้าน 1 - 2 (Front & Side Elevations)',
-    category: 'elevation',
+    id: 'bp_a701',
+    sheetNo: 'A-701',
+    title: 'ผังไฟฟ้าแสงสว่าง & ซ่อนรางผ้าม่าน (Lighting Plan)',
+    category: 'mep',
     scale: '1:75',
-    image: './images/drawings/A-301_Elevations_1_2.png',
-    desc: 'รูปด้านหน้าบ้านซุ้มโค้งโมเดิร์น พร้อมหน้าต่าง Arch 3 บาน และรูปด้านข้าง'
+    image: './images/drawings/A-701_Lighting_Plan.png',
+    desc: 'ผังโคมไฟ LED รวม 43 โคม, สวิตช์ S/S2 รวม 22 ปุ่ม และแบบขยายดรอปฝ้ารางผ้าม่าน +3.20 ม.'
   },
   {
-    id: 'bp_a302',
-    sheetNo: 'A-302',
-    title: 'รูปด้าน 3 - 4 (Rear & Side Elevations)',
-    category: 'elevation',
+    id: 'bp_a702',
+    sheetNo: 'A-702',
+    title: 'ผังเต้าเสียบ & งานระบบไฟฟ้า (Power Plan)',
+    category: 'mep',
     scale: '1:75',
-    image: './images/drawings/A-302_Elevations_3_4.png',
-    desc: 'รูปด้านหลังบ้าน (ลานซักล้าง) และรูปด้านข้างฝั่งโรงจอดรถ'
-  },
-  {
-    id: 'bp_a201',
-    sheetNo: 'A-201',
-    title: 'รูปตัดอาคาร A - B (Building Sections)',
-    category: 'elevation',
-    scale: '1:75',
-    image: './images/drawings/A-201_Sections.png',
-    desc: 'รูปตัดตามยาวและขวาง แสดงระดับพื้น +0.50 ม., ฝ้า +3.00 ม., สันหลังคา +6.18 ม.'
+    image: './images/drawings/A-702_Power_Plan.png',
+    desc: 'ผังปลั๊กกราวด์คู่ 21 ชุด + WP 6 ชุด, TV 4 จุด, แอร์ 4 เครื่อง, น้ำอุ่น WH 2 จุด และตู้ MDB'
   },
   {
     id: 'bp_a101',
@@ -272,7 +140,7 @@ const OFFICIAL_BLUEPRINTS = [
     category: 'layout',
     scale: '1:75',
     image: './images/drawings/A-101_Site_Plan.png',
-    desc: 'ผังบริเวณแสดงตำแหน่งตัวบ้าน ระยะร่นตามกฎหมาย และท่อระบายน้ำรอบบ้าน'
+    desc: 'ผังบริเวณแสดงระยะร่นตามกฎหมาย ถังบำบัดน้ำเสีย และแนวท่อระบายน้ำรอบบ้าน'
   },
   {
     id: 'bp_a104',
@@ -284,40 +152,31 @@ const OFFICIAL_BLUEPRINTS = [
     desc: 'หลังคาทรงปั้นหยา SCG ลอนเอลาบานา สโลป 25 องศา ชายคายื่น 0.85 ม.'
   },
   {
-    id: 'bp_a701',
-    sheetNo: 'A-701',
-    title: 'ผังไฟฟ้าแสงสว่าง & ซ่อนรางผ้าม่าน (Lighting Plan)',
-    category: 'mep',
+    id: 'bp_a301',
+    sheetNo: 'A-301',
+    title: 'รูปด้าน 1 - 2 (Front & Side Elevations)',
+    category: 'elevation',
     scale: '1:75',
-    image: './images/drawings/A-701_Lighting_Plan.png',
-    desc: 'ผังโคมไฟ LED, ดรอปฝ้ารางผ้าม่านลึก 20 ซม. ที่ +3.20 ม., และตู้ MDB'
+    image: './images/drawings/A-301_Elevations_1_2.png',
+    desc: 'รูปด้านหน้าบ้านซุ้มโค้งโมเดิร์น และรูปด้านข้าง'
   },
   {
-    id: 'bp_a702',
-    sheetNo: 'A-702',
-    title: 'ผังเต้าเสียบ & จุดชาร์จ EV (Power Plan)',
-    category: 'mep',
+    id: 'bp_a302',
+    sheetNo: 'A-302',
+    title: 'รูปด้าน 3 - 4 (Rear & Side Elevations)',
+    category: 'elevation',
     scale: '1:75',
-    image: './images/drawings/A-702_Power_Plan.png',
-    desc: 'ผังเต้าเสียบไฟฟ้า, จุดชาร์จรถยนต์ไฟฟ้า EV ที่โรงรถ, แอร์ 4 เครื่อง, และเครื่องทำน้ำอุ่น'
+    image: './images/drawings/A-302_Elevations_3_4.png',
+    desc: 'รูปด้านหลังบ้าน (ลานตากผ้า) และรูปด้านข้างฝั่งโรงจอดรถ'
   },
   {
-    id: 'bp_a601',
-    sheetNo: 'A-601',
-    title: 'แบบขยายประตู 1 - 5 (Door Schedule)',
-    category: 'detail',
-    scale: '1:25',
-    image: './images/drawings/A-601_Door_Schedule.png',
-    desc: 'ตารางขนาดและสเปกประตูทางเข้าซุ้มโค้ง, บานเลื่อนครัว, และประตู UPVC'
-  },
-  {
-    id: 'bp_a602',
-    sheetNo: 'A-602',
-    title: 'แบบขยายหน้าต่าง 1 - 8 (Window Schedule)',
-    category: 'detail',
-    scale: '1:25',
-    image: './images/drawings/A-602_Window_Schedule.png',
-    desc: 'ตารางขนาดหน้าต่างซุ้มโค้ง 3 บาน, บานเลื่อนอลูมิเนียม, และบานกระทุ้ง'
+    id: 'bp_a201',
+    sheetNo: 'A-201',
+    title: 'รูปตัดอาคาร A - B (Building Sections)',
+    category: 'elevation',
+    scale: '1:75',
+    image: './images/drawings/A-201_Sections.png',
+    desc: 'รูปตัดตามยาวและขวาง แสดงระดับพื้น +0.50 ม., ฝ้า +3.00 ม., สันหลังคา +6.18 ม.'
   },
   {
     id: 'bp_a501',
@@ -327,6 +186,24 @@ const OFFICIAL_BLUEPRINTS = [
     scale: '1:50',
     image: './images/drawings/A-501_Bathroom_Details.png',
     desc: 'แปลนและรูปตัดห้องน้ำ 1 (Master) และห้องน้ำ 2 แยกเปียก-แห้ง กระจกเทมเปอร์ 10 มม.'
+  },
+  {
+    id: 'bp_a601',
+    sheetNo: 'A-601',
+    title: 'แบบขยายประตู 1 - 5 (Door Schedule)',
+    category: 'detail',
+    scale: '1:25',
+    image: './images/drawings/A-601_Door_Schedule.png',
+    desc: 'ตารางขนาดและสเปกประตูทางเข้า, บานเลื่อนครัว และประตู UPVC'
+  },
+  {
+    id: 'bp_a602',
+    sheetNo: 'A-602',
+    title: 'แบบขยายหน้าต่าง 1 - 8 (Window Schedule)',
+    category: 'detail',
+    scale: '1:25',
+    image: './images/drawings/A-602_Window_Schedule.png',
+    desc: 'ตารางขนาดหน้าต่างซุ้มโค้ง, บานเลื่อนอลูมิเนียม และบานกระทุ้งห้องน้ำ'
   },
   {
     id: 'bp_a806',
@@ -344,7 +221,7 @@ const OFFICIAL_BLUEPRINTS = [
     category: 'detail',
     scale: '1:25',
     image: './images/drawings/A-807_Gate_Details.png',
-    desc: 'ประตูเลื่อนเหล็กกล่องกว้าง 5.15 ม. สูง 1.50 ม. ซี่ระแนง @7.5 ซม. ล้อคู่ Twin Roller'
+    desc: 'แบบขยายล้อคู่ Twin Roller 3 นิ้ว และรางประตูเลื่อนเหล็กพ่นสีขาว'
   },
   {
     id: 'bp_s05',
@@ -375,40 +252,55 @@ const OFFICIAL_BLUEPRINTS = [
   }
 ];
 
-export default function HouseBlueprintPage({ notes, onAddNote, currentUser }) {
+export default function HouseBlueprintPage({
+  notes,
+  onAddNote,
+  currentUser,
+  isWide = false,
+  externalSubTab = null,
+  onExternalSubTabChange = null
+}) {
   const isJob = currentUser === 'JOB';
 
-  // Sub-tabs
-  const [subTab, setSubTab] = useState('house3d'); // 'house3d' | 'outdoor' | 'indoor' | 'blueprints'
-  const [bpCategory, setBpCategory] = useState('all'); // 'all' | 'layout' | 'elevation' | 'mep' | 'detail' | 'structure'
+  const [internalSubTab, setInternalSubTab] = useState('newplan'); // 'newplan' | 'cctv' | 'electrical' | 'house3d' | 'blueprints'
+  const subTab = externalSubTab || internalSubTab;
+  const setSubTab = (next) => {
+    setInternalSubTab(next);
+    if (onExternalSubTabChange) onExternalSubTabChange(next);
+  };
+
+  // Sub-mode inside 'newplan'
+  const [planDisplayMode, setPlanDisplayMode] = useState('2d'); // '2d' | '3d' | 'split'
+  const [isGateOpen, setIsGateOpen] = useState(false);
+  const [selectedRoomId, setSelectedRoomId] = useState('room_office');
+  const [showCctvPreviewOnPlan, setShowCctvPreviewOnPlan] = useState(false);
+
+  const [bpCategory, setBpCategory] = useState('all');
   const [activeItem, setActiveItem] = useState(null);
 
-  // House Customization States (Req 4)
+  // House Image & Hotspots (Perspective View)
   const [houseImage, setHouseImage] = useState(() => StorageService.getHouseImage());
   const [hotspots, setHotspots] = useState(() => StorageService.getHouseHotspots(DEFAULT_HOTSPOTS));
-
-  // Gate simulator state
-  const [isSlidingOpen, setIsSlidingOpen] = useState(false);
-  const [isSwingOpen, setIsSwingOpen] = useState(false);
-
-  // Adding/Editing Hotspot States (Req 4, 6)
   const [isPlacingPoint, setIsPlacingPoint] = useState(false);
-  const [pendingCoords, setPendingCoords] = useState(null); // { x, y }
+  const [pendingCoords, setPendingCoords] = useState(null);
   const [editingHotspot, setEditingHotspot] = useState(null);
   const [hotspotTitle, setHotspotTitle] = useState('');
   const [hotspotSubtitle, setHotspotSubtitle] = useState('');
   const [hotspotNumber, setHotspotNumber] = useState('');
-  const [hotspotSpecs, setHotspotSpecs] = useState([]); // [{ label: '', value: '' }] (Req 6)
-
-  // Delete Confirmation State (Req 1)
+  const [hotspotSpecs, setHotspotSpecs] = useState([]);
   const [hotspotToDelete, setHotspotToDelete] = useState(null);
-
-  // Fullscreen Image Lightbox State (Req 2)
   const [viewingImage, setViewingImage] = useState(null);
 
   const imageContainerRef = useRef(null);
+  const tabRefs = useRef({});
 
-  // Change house image (Req 4)
+  useEffect(() => {
+    const activeBtn = tabRefs.current[subTab];
+    if (activeBtn?.scrollIntoView) {
+      activeBtn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }, [subTab]);
+
   const handleHouseImageUpload = (e) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -428,7 +320,6 @@ export default function HouseBlueprintPage({ notes, onAddNote, currentUser }) {
     StorageService.saveHouseImage(defaultImg);
   };
 
-  // Click on image when placing point
   const handleImageClick = (e) => {
     if (!isPlacingPoint || !imageContainerRef.current) return;
     const rect = imageContainerRef.current.getBoundingClientRect();
@@ -447,13 +338,10 @@ export default function HouseBlueprintPage({ notes, onAddNote, currentUser }) {
     setIsPlacingPoint(false);
   };
 
-  // Save Hotspot (Add or Edit)
   const handleSaveHotspot = (e) => {
     e.preventDefault();
     if (!hotspotTitle.trim()) return;
-
-    // Filter valid specs (Req 6)
-    const validSpecs = hotspotSpecs.filter(s => s.label.trim() && s.value.trim());
+    const validSpecs = hotspotSpecs.filter((s) => s.label.trim() && s.value.trim());
 
     let updated;
     if (editingHotspot?.isNew && pendingCoords) {
@@ -470,89 +358,400 @@ export default function HouseBlueprintPage({ notes, onAddNote, currentUser }) {
       };
       updated = [...hotspots, newHp];
     } else if (editingHotspot) {
-      updated = hotspots.map(hp => hp.id === editingHotspot.id ? {
-        ...hp,
-        title: hotspotTitle.trim(),
-        subtitle: hotspotSubtitle.trim(),
-        number: hotspotNumber || hp.number,
-        specs: validSpecs
-      } : hp);
+      updated = hotspots.map((hp) =>
+        hp.id === editingHotspot.id
+          ? {
+              ...hp,
+              title: hotspotTitle.trim(),
+              subtitle: hotspotSubtitle.trim(),
+              number: hotspotNumber || hp.number,
+              specs: validSpecs
+            }
+          : hp
+      );
     }
 
     if (updated) {
       setHotspots(updated);
       StorageService.saveHouseHotspots(updated);
       if (activeItem?.id === editingHotspot?.id) {
-        setActiveItem(updated.find(h => h.id === editingHotspot.id));
+        setActiveItem(updated.find((h) => h.id === editingHotspot.id));
       }
     }
-
     setEditingHotspot(null);
     setPendingCoords(null);
   };
 
-  // Open Edit Hotspot from BottomSheet
   const handleOpenEditHotspot = (hp) => {
     setEditingHotspot(hp);
     setHotspotTitle(hp.title);
     setHotspotSubtitle(hp.subtitle || '');
     setHotspotNumber(hp.number || '');
-    setHotspotSpecs(hp.specs && hp.specs.length > 0 ? [...hp.specs] : [
-      { label: 'ขนาด', value: '' },
-      { label: 'วัสดุ', value: '' }
-    ]);
+    setHotspotSpecs(
+      hp.specs && hp.specs.length > 0
+        ? [...hp.specs]
+        : [
+            { label: 'ขนาด', value: '' },
+            { label: 'วัสดุ', value: '' }
+          ]
+    );
     setActiveItem(null);
   };
 
-  const currentNotes = activeItem ? notes.filter(n => n.zoneId === activeItem.id) : [];
+  const openRoomDetailSheet = (room) => {
+    setSelectedRoomId(room.id);
+    setActiveItem({
+      id: room.id,
+      title: room.name,
+      subtitle: `${room.zone} • ${room.dim}`,
+      badge: room.badge,
+      image: room.image,
+      specs: room.highlights.map((h, i) => ({ label: `จุดเด่น ${i + 1}`, value: h }))
+    });
+  };
+
+  const selectedRoom = NEW_PLAN_ROOMS.find((r) => r.id === selectedRoomId) || NEW_PLAN_ROOMS[0];
+  const currentNotes = activeItem ? notes.filter((n) => n.zoneId === activeItem.id) : [];
+
+  const SUB_TABS = [
+    { id: 'newplan', label: '🏡 ผังบ้านใหม่ (2D/3D)' },
+    { id: 'cctv', label: '📹 ระบบ CCTV + Internet' },
+    { id: 'electrical', label: '⚡ ระบบไฟฟ้า' },
+    { id: 'house3d', label: '🖼️ รูปบ้าน & ปักหมุด' },
+    { id: 'blueprints', label: '📐 แบบขออนุญาตเดิม' }
+  ];
 
   return (
-    <div className="space-y-4 pb-24 max-w-md mx-auto px-4 pt-3">
-      
-      {/* Sub-Tabs Control Pills */}
-      <div className="grid grid-cols-4 p-1 bg-amber-100/70 dark:bg-stone-900 rounded-2xl text-[11px] font-bold text-stone-600 dark:text-stone-300 shadow-xs border border-transparent dark:border-stone-800 gap-0.5">
-        <button
-          onClick={() => setSubTab('house3d')}
-          className={`py-2 rounded-xl transition-all text-center ${
-            subTab === 'house3d' ? 'bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 shadow-xs' : 'hover:text-stone-900 dark:hover:text-stone-100'
-          }`}
-        >
-          🏠 3D
-        </button>
-        <button
-          onClick={() => setSubTab('outdoor')}
-          className={`py-2 rounded-xl transition-all text-center ${
-            subTab === 'outdoor' ? 'bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 shadow-xs' : 'hover:text-stone-900 dark:hover:text-stone-100'
-          }`}
-        >
-          🌳 สวน
-        </button>
-        <button
-          onClick={() => setSubTab('indoor')}
-          className={`py-2 rounded-xl transition-all text-center ${
-            subTab === 'indoor' ? 'bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 shadow-xs' : 'hover:text-stone-900 dark:hover:text-stone-100'
-          }`}
-        >
-          🛋️ ผังห้อง
-        </button>
-        <button
-          onClick={() => setSubTab('blueprints')}
-          className={`py-2 rounded-xl transition-all text-center ${
-            subTab === 'blueprints' ? 'bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 shadow-xs' : 'hover:text-stone-900 dark:hover:text-stone-100'
-          }`}
-        >
-          📐 แบบ 2D
-        </button>
+    <div
+      className={`space-y-4 ${
+        isWide ? 'w-full pb-10' : 'pb-24 max-w-md mx-auto px-3.5 pt-3'
+      }`}
+    >
+      {/* Accessible Single-Row Scrollable Tab Bar */}
+      <div
+        role="tablist"
+        aria-label="โหมดผังบ้านและงานระบบ"
+        className="flex items-center gap-1 overflow-x-auto no-scrollbar p-1.5 bg-amber-100/70 dark:bg-stone-900 rounded-2xl border border-amber-200/60 dark:border-stone-800 shadow-xs"
+        data-no-tab-swipe="true"
+      >
+        {SUB_TABS.map((tab) => {
+          const isSelected = subTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              ref={(el) => {
+                tabRefs.current[tab.id] = el;
+              }}
+              type="button"
+              role="tab"
+              id={`house-mode-tab-${tab.id}`}
+              aria-selected={isSelected}
+              onClick={() => setSubTab(tab.id)}
+              className={`flex-none px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all border-b-2 ${
+                isSelected
+                  ? 'bg-white dark:bg-stone-800 text-stone-950 dark:text-amber-300 border-[#8B6F4E] dark:border-amber-400 shadow-xs'
+                  : 'text-stone-600 dark:text-stone-400 border-transparent hover:text-stone-900 dark:hover:text-stone-200'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
-      {/* ================= SUB-TAB 1: CONTEMPORARY HOUSE 3D (Req 4, 6) ================= */}
+      {/* ================= TAB 1: NEW MIRRORED HOUSE PLAN (2D / 3D) ================= */}
+      {subTab === 'newplan' && (
+        <div
+          role="tabpanel"
+          aria-labelledby="house-mode-tab-newplan"
+          className="space-y-4 animate-fade-in"
+        >
+          {/* Plot & Orientation Header Card */}
+          <div className="bg-gradient-to-r from-[#8B6F4E] to-[#6E563B] text-white p-4 rounded-3xl shadow-sm space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-200">
+                <Compass className="w-3.5 h-3.5" />
+                <span>ผังบ้านใหม่ Modern Japandi (Mirrored • หน้าบ้านหันทิศเหนือ)</span>
+              </div>
+              <span className="text-[10px] bg-white/20 px-2.5 py-0.5 rounded-full font-bold">
+                ที่ดิน 26.22 × 14.45 ม. (~95 ตร.ว.)
+              </span>
+            </div>
+            <h3 className="text-sm sm:text-base font-black">
+              ตัวบ้าน 14.00 × 10.20 ม. ชิดฝั่งตะวันตก + สวนฝั่งตะวันออกกว้าง 10.03 ม. (~140 ตร.ม.)
+            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <p className="text-[11px] text-amber-100 leading-relaxed">
+                ระยะร่นตะวันตก 2.00 ม. (ติดบ้านเฟส 8 ช่วยบังแดดบ่าย) • ห้องนอนใหญ่ & โรงรถอยู่ฝั่งตะวันออกรับแดดเช้าวิวสวน • ประตูรั้วเลื่อนบานเดี่ยว 6.00 ม.
+              </p>
+
+              {/* View Mode Switcher */}
+              <div className="flex items-center gap-1 bg-black/25 p-1 rounded-xl text-xs font-bold">
+                <button
+                  type="button"
+                  onClick={() => setPlanDisplayMode('2d')}
+                  className={`px-2.5 py-1 rounded-lg transition-all ${
+                    planDisplayMode === '2d' ? 'bg-white text-stone-900' : 'text-amber-100 hover:text-white'
+                  }`}
+                >
+                  ผัง 2D
+                </button>
+                {isWide && (
+                  <button
+                    type="button"
+                    onClick={() => setPlanDisplayMode('split')}
+                    className={`px-2.5 py-1 rounded-lg transition-all ${
+                      planDisplayMode === 'split' ? 'bg-white text-stone-900' : 'text-amber-100 hover:text-white'
+                    }`}
+                  >
+                    คู่ขนาน 2D+3D
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPlanDisplayMode('3d')}
+                  className={`px-2.5 py-1 rounded-lg transition-all ${
+                    planDisplayMode === '3d' ? 'bg-white text-stone-900' : 'text-amber-100 hover:text-white'
+                  }`}
+                >
+                  โมเดล 3D
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Interactive Controls Bar (Gate Simulator & Overlay Shortcut) */}
+          <div className="bg-white dark:bg-stone-900 p-3 rounded-3xl border border-stone-200 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2 text-xs shadow-xs">
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setIsGateOpen(!isGateOpen)}
+                className={`px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 transition-all shadow-xs ${
+                  isGateOpen
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-amber-100 dark:bg-stone-800 text-amber-900 dark:text-amber-300'
+                }`}
+              >
+                <DoorOpen className="w-4 h-4" />
+                <span>ประตูเลื่อนเดี่ยว 6.00 ม.: {isGateOpen ? 'เปิดสไลด์ขวา 🟢' : 'ปิดอยู่ (แตะเพื่อเลื่อนเปิด)'}</span>
+              </button>
+
+              <label className="flex items-center gap-1.5 cursor-pointer select-none text-stone-600 dark:text-stone-300 font-medium px-2">
+                <input
+                  type="checkbox"
+                  checked={showCctvPreviewOnPlan}
+                  onChange={(e) => setShowCctvPreviewOnPlan(e.target.checked)}
+                  className="rounded accent-[#8B6F4E]"
+                />
+                <span>แสดงตำแหน่ง Router/Mesh & กล้อง 6 จุดบนผัง</span>
+              </label>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSubTab('cctv')}
+                className="px-2.5 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] hover:underline"
+              >
+                ไปหน้าจำลอง CCTV ➔
+              </button>
+              <button
+                type="button"
+                onClick={() => setSubTab('electrical')}
+                className="px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold text-[11px] hover:underline"
+              >
+                ไปหน้าตารางระบบไฟ ➔
+              </button>
+            </div>
+          </div>
+
+          {/* 2D / 3D Floor Plan Viewport */}
+          <div className={planDisplayMode === 'split' ? 'grid grid-cols-1 xl:grid-cols-2 gap-4' : 'space-y-4'}>
+            {(planDisplayMode === '2d' || planDisplayMode === 'split') && (
+              <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-2.5 shadow-xs space-y-2">
+                <div className="flex items-center justify-between px-1.5 text-[11px]">
+                  <span className="font-bold text-stone-700 dark:text-stone-200">
+                    📐 ผังพื้นบ้านใหม่ (แตะที่ห้องใดก็ได้เพื่อดูสเปก & จดโน้ต)
+                  </span>
+                  <span className="text-stone-400">สเกลจริง 1 ช่อง = 2 เมตร</span>
+                </div>
+
+                <div className="p-1.5 rounded-2xl bg-[#EFECE6] dark:bg-stone-950">
+                  <MirroredHouseSvgBase gateOpenOffset={isGateOpen ? 5.65 : 0}>
+                    {/* Interactive Clickable Room Highlight Zones */}
+                    <g>
+                      {NEW_PLAN_ROOMS.map((rm) => {
+                        const isSel = rm.id === selectedRoomId;
+                        return (
+                          <rect
+                            key={rm.id}
+                            x={rm.rect.x}
+                            y={rm.rect.y}
+                            width={rm.rect.w}
+                            height={rm.rect.h}
+                            fill={isSel ? '#F59E0B' : 'transparent'}
+                            fillOpacity={isSel ? 0.16 : 0}
+                            stroke={isSel ? '#D97706' : 'transparent'}
+                            strokeWidth={isSel ? 0.1 : 0}
+                            rx="0.08"
+                            style={{ cursor: 'pointer' }}
+                            onClick={() => setSelectedRoomId(rm.id)}
+                          />
+                        );
+                      })}
+                    </g>
+
+                    {/* Optional Quick Overlay of Router, Mesh & 6 Cameras */}
+                    {showCctvPreviewOnPlan && (
+                      <g pointerEvents="none">
+                        {RECOMMENDED_MESH.map((m) => (
+                          <g key={m.id}>
+                            <circle cx={m.x} cy={m.y} r="0.38" fill={m.color} stroke="#FFFFFF" strokeWidth="0.07" />
+                            <text x={m.x} y={m.y + 0.1} fontSize="0.22" fill="#FFFFFF" textAnchor="middle" fontWeight="700">
+                              {m.id}
+                            </text>
+                          </g>
+                        ))}
+                        {RECOMMENDED_CAMERAS.map((c) => (
+                          <g key={c.id}>
+                            <circle cx={c.x} cy={c.y} r="0.36" fill="#0284C7" stroke="#FFFFFF" strokeWidth="0.07" />
+                            <text x={c.x} y={c.y + 0.1} fontSize="0.22" fill="#FFFFFF" textAnchor="middle" fontWeight="700">
+                              {c.id}
+                            </text>
+                          </g>
+                        ))}
+                      </g>
+                    )}
+                  </MirroredHouseSvgBase>
+                </div>
+              </div>
+            )}
+
+            {(planDisplayMode === '3d' || planDisplayMode === 'split') && (
+              <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-2.5 shadow-xs space-y-2">
+                <div className="flex items-center justify-between px-1.5 text-[11px]">
+                  <span className="font-bold text-stone-700 dark:text-stone-200">
+                    🏠 โมเดล 3D Modern Japandi (ลากซ้ายหมุน • ซูมดูสัดส่วนบ้านและสวน)
+                  </span>
+                  <span className="text-stone-400">หลังคาโปร่งแสงเห็นผังภายใน</span>
+                </div>
+                <Suspense
+                  fallback={
+                    <div className="h-[340px] flex items-center justify-center text-xs font-bold text-stone-500">
+                      กำลังโหลดโมเดลบ้าน 3D...
+                    </div>
+                  }
+                >
+                  <House3DScene
+                    cameras={showCctvPreviewOnPlan ? RECOMMENDED_CAMERAS : []}
+                    meshNodes={showCctvPreviewOnPlan ? RECOMMENDED_MESH : []}
+                    showFOV={false}
+                    showMesh={showCctvPreviewOnPlan}
+                    showConduits={showCctvPreviewOnPlan}
+                    showPower={false}
+                    showPeople={false}
+                    heightClass={isWide ? 'h-[470px]' : 'h-[340px]'}
+                  />
+                </Suspense>
+              </div>
+            )}
+          </div>
+
+          {/* Selected Room Detail Spotlight + All Rooms Grid */}
+          {selectedRoom && (
+            <div className="bg-amber-50/80 dark:bg-stone-900 rounded-3xl border border-amber-200 dark:border-stone-800 p-4 shadow-xs space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-stone-950 mr-2">
+                    {selectedRoom.badge}
+                  </span>
+                  <span className="text-[11px] text-stone-500 dark:text-stone-400 font-semibold">
+                    {selectedRoom.zone} • {selectedRoom.dim}
+                  </span>
+                  <h4 className="text-sm font-black text-stone-900 dark:text-stone-100 mt-1">
+                    {selectedRoom.name}
+                  </h4>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openRoomDetailSheet(selectedRoom)}
+                  className="px-3 py-1.5 rounded-xl bg-stone-900 dark:bg-amber-500 text-white dark:text-stone-950 text-xs font-bold shadow-xs"
+                >
+                  เปิดดูรูป & แปะโน้ตห้องนี้ ({notes.filter((n) => n.zoneId === selectedRoom.id).length})
+                </button>
+              </div>
+              <ul className="grid grid-cols-1 md:grid-cols-2 gap-1.5 text-xs text-stone-700 dark:text-stone-300">
+                {selectedRoom.highlights.map((hl, idx) => (
+                  <li key={idx} className="flex items-start gap-1.5">
+                    <span className="text-amber-600 font-bold">•</span>
+                    <span>{hl}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Room Cards Grid */}
+          <div className="space-y-2">
+            <h4 className="text-xs font-black text-stone-700 dark:text-stone-300 flex items-center gap-1.5">
+              <Layers className="w-4 h-4 text-[#8B6F4E]" />
+              สรุปโซนห้องตามผังบ้านใหม่ทั้ง 9 โซน (แตะเพื่อเลือกดูหรือจดโน้ต)
+            </h4>
+            <div className={`grid gap-2.5 ${isWide ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'}`}>
+              {NEW_PLAN_ROOMS.map((room) => {
+                const roomNotesCount = notes.filter((n) => n.zoneId === room.id).length;
+                const active = room.id === selectedRoomId;
+                return (
+                  <div
+                    key={room.id}
+                    onClick={() => openRoomDetailSheet(room)}
+                    className={`p-3.5 rounded-3xl border cursor-pointer transition-all shadow-xs space-y-1.5 ${
+                      active
+                        ? 'bg-white dark:bg-stone-900 border-amber-500 ring-1 ring-amber-400'
+                        : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-800 hover:border-amber-400'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300">
+                        {room.zone}
+                      </span>
+                      <span className="text-[10px] font-bold text-stone-400">
+                        {roomNotesCount > 0 ? `📝 ${roomNotesCount} โน้ต` : room.badge}
+                      </span>
+                    </div>
+                    <h5 className="text-xs font-black text-stone-800 dark:text-stone-100">{room.name}</h5>
+                    <p className="text-[11px] text-stone-500 dark:text-stone-400">{room.dim}</p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= TAB 2: CCTV + INTERNET SYSTEM ================= */}
+      {subTab === 'cctv' && (
+        <div role="tabpanel" aria-labelledby="house-mode-tab-cctv">
+          <CctvInternetTab isWide={isWide} />
+        </div>
+      )}
+
+      {/* ================= TAB 3: ELECTRICAL SYSTEM & COMPARISON ================= */}
+      {subTab === 'electrical' && (
+        <div role="tabpanel" aria-labelledby="house-mode-tab-electrical">
+          <ElectricalSystemTab />
+        </div>
+      )}
+
+      {/* ================= TAB 4: PERSPECTIVE PHOTO & HOTSPOTS ================= */}
       {subTab === 'house3d' && (
-        <div className="space-y-3.5 animate-fade-in">
-          
-          {/* Controls: Change Image & Add Hotspot (Req 4) */}
+        <div
+          role="tabpanel"
+          aria-labelledby="house-mode-tab-house3d"
+          className="space-y-3.5 animate-fade-in"
+        >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
-              {/* Change Image Button */}
               <label className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-stone-700 dark:text-stone-200 text-xs font-bold shadow-xs cursor-pointer active:scale-95 hover:bg-stone-50 dark:hover:bg-stone-800">
                 <Camera className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                 <span>เปลี่ยนรูปบ้าน</span>
@@ -561,6 +760,7 @@ export default function HouseBlueprintPage({ notes, onAddNote, currentUser }) {
 
               {houseImage !== './images/project_contemporary_house.png' && (
                 <button
+                  type="button"
                   onClick={handleResetHouseImage}
                   className="p-1.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200"
                   title="คืนค่ารูปโครงการเดิม"
@@ -570,8 +770,8 @@ export default function HouseBlueprintPage({ notes, onAddNote, currentUser }) {
               )}
             </div>
 
-            {/* Add Hotspot Button (Req 4) */}
             <button
+              type="button"
               onClick={() => setIsPlacingPoint(!isPlacingPoint)}
               className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold text-white shadow-xs active:scale-95 transition-all ${
                 isPlacingPoint ? 'bg-amber-600 ring-2 ring-amber-300' : isJob ? 'bg-sky-600' : 'bg-rose-500'
@@ -582,34 +782,32 @@ export default function HouseBlueprintPage({ notes, onAddNote, currentUser }) {
             </button>
           </div>
 
-          {/* Placement Mode Active Banner */}
           {isPlacingPoint && (
             <div className="p-2.5 bg-amber-500 text-stone-950 rounded-2xl text-xs font-bold flex items-center justify-between animate-pulse shadow-md">
               <span>📍 แตะบนภาพตัวบ้านตรงจุดที่ต้องการปักหมุดใหม่</span>
-              <button onClick={() => setIsPlacingPoint(false)} className="p-1 rounded-full bg-black/10">
+              <button type="button" onClick={() => setIsPlacingPoint(false)} className="p-1 rounded-full bg-black/10">
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
           )}
 
-          {/* Contemporary House Viewport with Interactive Pins */}
-          <div 
+          <div
             ref={imageContainerRef}
             onClick={handleImageClick}
-            className={`relative rounded-3xl overflow-hidden border border-stone-200 shadow-md bg-stone-950 aspect-[16/10] select-none ${
+            className={`relative rounded-3xl overflow-hidden border border-stone-200 shadow-md bg-stone-950 aspect-[16/10] max-h-[520px] select-none ${
               isPlacingPoint ? 'cursor-crosshair ring-4 ring-amber-400' : ''
             }`}
           >
-            <img 
-              src={houseImage} 
-              alt="Contemporary Style House - โครงการบ้านรัตนาภร เฟส 8" 
+            <img
+              src={houseImage}
+              alt="Contemporary Japandi House"
               className="w-full h-full object-cover"
             />
 
-            {/* Zero-clutter minimal numbered pulsing pins */}
             {hotspots.map((hp) => (
               <button
                 key={hp.id}
+                type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   if (!isPlacingPoint) setActiveItem(hp);
@@ -627,269 +825,82 @@ export default function HouseBlueprintPage({ notes, onAddNote, currentUser }) {
               </button>
             ))}
 
-            {/* Fullscreen Zoom & Save Trigger on image (Req 2) */}
             <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                setViewingImage({ src: houseImage, alt: 'แบบบ้าน Contemporary Style House' });
+                setViewingImage({ src: houseImage, alt: 'แบบบ้าน Contemporary Japandi' });
               }}
               className="absolute top-3 right-3 p-2 rounded-2xl bg-black/60 hover:bg-black/80 text-white backdrop-blur-md active:scale-95 shadow-md flex items-center gap-1 text-[10px] font-bold"
-              title="ดูภาพเต็ม & เซฟลงเครื่อง"
             >
               <ZoomIn className="w-3.5 h-3.5" />
               <span>ดูเต็มจอ</span>
             </button>
-
-            <div className="absolute bottom-2 inset-x-3 text-center pointer-events-none">
-              <span className="text-[10px] bg-stone-950/70 text-stone-200 px-3 py-1 rounded-full backdrop-blur-xs border border-white/10 font-medium">
-                แตะที่จุด ① ② ③ เพื่อดูสเปก หรือกด "เพิ่มจุดบนภาพ" ด้านบน
-              </span>
-            </div>
           </div>
 
-          {/* Project Details Description Card */}
-          <div className="bg-white dark:bg-stone-900 p-3.5 rounded-3xl border border-stone-200 dark:border-stone-800 text-xs space-y-1 shadow-xs">
-            <div className="flex items-center justify-between font-bold text-stone-800 dark:text-stone-100">
-              <span>🏡 แบบบ้าน Contemporary Style House (โครงการเฟส 8)</span>
-              <span className="text-[10px] bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded-full font-bold">
-                ตามแบบโครงการ
-              </span>
-            </div>
-            <p className="text-stone-500 dark:text-stone-400 text-[11px] leading-relaxed">
-              แบบบ้านเดี่ยว 1 ชั้นร่วมสมัย โทนสว่าง ซุ้มโค้งโมเดิร์น พร้อมโรงจอดรถในร่ม 2 คัน (หน้ากว้างตัวบ้าน 14.00 ม. ลึก 10.20 ม.)
-            </p>
-          </div>
-
-          {/* Hotspots Quick Grid */}
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            {hotspots.map(hp => (
+          <div className={`grid gap-2 text-xs ${isWide ? 'grid-cols-2 md:grid-cols-3' : 'grid-cols-2'}`}>
+            {hotspots.map((hp) => (
               <button
                 key={hp.id}
+                type="button"
                 onClick={() => setActiveItem(hp)}
-                className="text-left p-3 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 hover:border-amber-400 dark:hover:border-amber-500 active:scale-98 transition-all space-y-1 shadow-xs"
+                className="text-left p-3 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 hover:border-amber-400 active:scale-98 transition-all space-y-1 shadow-xs"
               >
                 <div className="flex items-center justify-between">
                   <span className="w-5 h-5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold flex items-center justify-center text-[10px]">
                     {hp.number}
                   </span>
-                  <span className="text-[9px] text-stone-400 dark:text-stone-500">{hp.badge}</span>
+                  <span className="text-[9px] text-stone-400">{hp.badge}</span>
                 </div>
                 <p className="font-bold text-stone-800 dark:text-stone-100 truncate text-[11px]">
-                  {hp.title.split('(')[0]}
+                  {hp.title}
                 </p>
               </button>
             ))}
           </div>
-
         </div>
       )}
 
-      {/* ================= SUB-TAB 2: OUTDOOR & GARDEN ================= */}
-      {subTab === 'outdoor' && (
-        <div className="space-y-3.5 animate-fade-in">
-          
-          {/* Site Dimension Card */}
-          <div className="bg-gradient-to-r from-emerald-600 to-teal-700 text-white p-4 rounded-3xl shadow-sm space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-200">ขนาดที่ดินจริง 26.22 x 14.45 ม.</span>
-              <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded-full font-bold">~95 ตารางวา</span>
-            </div>
-            <h3 className="text-sm font-bold">หน้าบ้านหันทิศเหนือ (ติดถนน 8.00 ม.)</h3>
-            <p className="text-[11px] text-emerald-100">
-              สวน 10 เมตรฝั่งตะวันตก + โรงรถ 6 เมตร + ตัวบ้าน 8 เมตร และระยะร่น 2 เมตรฝั่งตะวันออก
-            </p>
-          </div>
-
-          {/* Gate Simulator */}
-          <div className="bg-white dark:bg-stone-900 p-4 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-xs space-y-2.5">
-            <h4 className="text-xs font-bold text-stone-800 dark:text-stone-100 flex items-center gap-1.5">
-              <span>🚪</span> ทดสอบระบบประตูรั้ว 2 บาน (Dual Gate)
-            </h4>
-
-            <div className="bg-stone-50 dark:bg-stone-950 p-3 rounded-2xl border border-stone-200 dark:border-stone-800 space-y-2 select-none">
-              <div className="flex justify-between text-[10px] text-stone-400 dark:text-stone-500 font-mono">
-                <span>ฝั่งตะวันตก (สวน 10m)</span>
-                <span>โรงรถ (6m)</span>
-                <span>ฝั่งตะวันออก (10m)</span>
-              </div>
-
-              <div className="grid grid-cols-12 gap-1.5 h-16 items-center">
-                <div 
-                  onClick={() => setIsSwingOpen(!isSwingOpen)}
-                  className={`col-span-4 h-full rounded-2xl border-2 flex flex-col items-center justify-center cursor-pointer transition-all ${
-                    isSwingOpen 
-                      ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300' 
-                      : 'border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-300'
-                  }`}
-                >
-                  <span className="text-[10px] font-bold">ประตูสวิง 3.2m</span>
-                  <span className="text-[9px]">{isSwingOpen ? '🟢 สวิงเข้าสวน' : '🔴 ปิด'}</span>
-                </div>
-
-                <div 
-                  onClick={() => setIsSlidingOpen(!isSlidingOpen)}
-                  className={`col-span-5 h-full rounded-2xl border-2 flex flex-col items-center justify-center cursor-pointer transition-all ${
-                    isSlidingOpen 
-                      ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 translate-x-2' 
-                      : 'border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-300'
-                  }`}
-                >
-                  <span className="text-[10px] font-bold">ประตูเลื่อน 5.2m</span>
-                  <span className="text-[9px]">{isSlidingOpen ? '🟢 สไลด์ขวา' : '🔴 ปิด'}</span>
-                </div>
-
-                <div className="col-span-3 h-full rounded-2xl bg-stone-200 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 flex flex-col items-center justify-center text-center p-1">
-                  <span className="text-[9px] text-stone-600 dark:text-stone-300 font-bold">รั้วทึบ</span>
-                  <span className="text-[8px] text-stone-400 dark:text-stone-500">รางเก็บประตู</span>
-                </div>
-              </div>
-
-              <div className="flex gap-2 pt-1 text-xs">
-                <button
-                  onClick={() => setIsSwingOpen(!isSwingOpen)}
-                  className="flex-1 py-1.5 rounded-xl bg-emerald-600 text-white font-bold active:scale-95 shadow-xs"
-                >
-                  สวิงเข้าสวน ({isSwingOpen ? 'ปิด' : 'เปิด'})
-                </button>
-                <button
-                  onClick={() => setIsSlidingOpen(!isSlidingOpen)}
-                  className="flex-1 py-1.5 rounded-xl bg-sky-600 text-white font-bold active:scale-95 shadow-xs"
-                >
-                  เลื่อนโรงรถ ({isSlidingOpen ? 'ปิด' : 'เปิด'})
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Outdoor Zones List */}
-          <div className="space-y-2">
-            {OUTDOOR_ZONES.map(zone => (
-              <div
-                key={zone.id}
-                onClick={() => setActiveItem(zone)}
-                className="bg-white dark:bg-stone-900 p-3.5 rounded-3xl border border-stone-200 dark:border-stone-800 hover:border-amber-400 dark:hover:border-amber-500 cursor-pointer shadow-xs transition-all active:scale-98 space-y-1.5"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300">
-                    {zone.badge}
-                  </span>
-                  <span className="text-[10px] text-stone-400 dark:text-stone-500 font-mono">{zone.subtitle}</span>
-                </div>
-                <h4 className="text-xs font-bold text-stone-800 dark:text-stone-100">{zone.title}</h4>
-              </div>
-            ))}
-          </div>
-
-        </div>
-      )}
-
-      {/* ================= SUB-TAB 3: INDOOR 7 ROOMS ================= */}
-      {subTab === 'indoor' && (
-        <div className="space-y-3.5 animate-fade-in">
-          
-          {/* Floorplan Banner with Click-to-Zoom (Req 2) */}
-          <div className="bg-stone-900 text-white p-4 rounded-3xl shadow-sm space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400">ผังพื้นทางการ A-102 (102.80 ตร.ม.)</span>
-              <span className="text-[10px] bg-emerald-500/20 text-emerald-300 font-bold px-2 py-0.5 rounded-full border border-emerald-500/30">
-                ฉบับยื่นขออนุญาต
-              </span>
-            </div>
-
-            <div 
-              onClick={() => setViewingImage({ src: './images/architect_floorplan.jpg', alt: 'ผังพื้นชั้นที่ 1 (แบบ A-102 ฉบับยื่นขออนุญาต)' })}
-              className="rounded-2xl overflow-hidden border border-stone-700 bg-stone-950 cursor-pointer relative group"
-              title="แตะเพื่อดูภาพแปลนเต็มจอ & บันทึก"
-            >
-              <img src="./images/architect_floorplan.jpg" alt="Floorplan A-102 Official" className="w-full h-auto object-contain" />
-              <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-                <span className="text-xs bg-black/70 text-white px-3 py-1 rounded-full flex items-center gap-1 font-bold">
-                  <ZoomIn className="w-3.5 h-3.5" /> ดูแปลนเต็ม & เซฟ
-                </span>
-              </div>
-            </div>
-
-            <p className="text-[10px] text-stone-400 text-center">
-              แบบสถาปัตย์ A-102 ฉบับยื่นขออนุญาต (Draft Final For Sub.) ฝ้าสูง 3.00 ม. (แตะรูปเพื่อดูเต็มจอ)
-            </p>
-          </div>
-
-          {/* Rooms Grid */}
-          <div className="space-y-2">
-            <h4 className="text-xs font-bold text-stone-600 dark:text-stone-400">
-              🛋️ แตะห้องเพื่อดูรูป 3D และโน้ตบิวท์อิน
-            </h4>
-
-            <div className="space-y-2">
-              {INDOOR_ROOMS.map(room => {
-                const Icon = room.icon;
-                const roomNotesCount = notes.filter(n => n.zoneId === room.id).length;
-
-                return (
-                  <div
-                    key={room.id}
-                    onClick={() => setActiveItem(room)}
-                    className="p-3 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 hover:border-amber-400 dark:hover:border-amber-500 cursor-pointer shadow-xs transition-all active:scale-98 flex items-center justify-between"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center">
-                        <Icon className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <h4 className="text-xs font-bold text-stone-800 dark:text-stone-100">{room.title}</h4>
-                        <span className="text-[10px] text-stone-400 dark:text-stone-500">{room.dimensions}</span>
-                      </div>
-                    </div>
-
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300">
-                      {roomNotesCount > 0 ? `${roomNotesCount} โน้ต` : room.badge}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-        </div>
-      )}
-
-      {/* ================= SUB-TAB 4: OFFICIAL BLUEPRINTS 2D (Draft Final) ================= */}
+      {/* ================= TAB 5: OFFICIAL SUBMISSION BLUEPRINTS ================= */}
       {subTab === 'blueprints' && (
-        <div className="space-y-3.5 animate-fade-in">
-          
-          {/* Header Info Banner */}
-          <div className="bg-stone-900 text-white p-4 rounded-3xl shadow-sm space-y-2">
+        <div
+          role="tabpanel"
+          aria-labelledby="house-mode-tab-blueprints"
+          className="space-y-3.5 animate-fade-in"
+        >
+          <div className="bg-stone-900 text-white p-4 rounded-3xl shadow-sm space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400">
-                ชุดแบบก่อสร้างฉบับสมบูรณ์ (45 แผ่น)
+                HOUSING_K KHWAN นางสาวพีรยา ขจรพันธ์ 26-11-23 (45 แผ่น)
               </span>
               <span className="text-[10px] bg-emerald-500/20 text-emerald-300 font-bold px-2 py-0.5 rounded-full border border-emerald-500/30">
-                Draft Final For Sub.
+                ฉบับยื่นขออนุญาตเดิม
               </span>
             </div>
-            <div>
-              <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
-                <FileText className="w-4 h-4 text-amber-400" />
-                แบบสถาปัตยกรรม & โครงสร้างทางการ
-              </h3>
-              <p className="text-[11px] text-stone-300 leading-relaxed mt-1">
-                ผู้ออกแบบ UD Architect Studio โดย สถ. นายปฐพงศ์ วงศ์สุข (ภ-สถ 13106) และ วศ. นายระพีพัฒน์ บุญก่อ (ภย. 63841) แตะที่รูปเพื่อขยายดูรายละเอียดและบันทึก
-              </p>
-            </div>
+            <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+              <FileText className="w-4 h-4 text-amber-400" />
+              แบบสถาปัตยกรรม, โครงสร้าง & ระบบไฟต้นฉบับ (ก่อน Mirror ผังใหม่)
+            </h3>
+            <p className="text-[11px] text-stone-300 leading-relaxed">
+              แตะที่แผ่นแบบเพื่อซูมดูรายละเอียดเต็มจอ (สำหรับเปรียบเทียบจุดแก้ไขระบบไฟฟ้าและผนังให้ดูที่แท็บ &ldquo;⚡ ระบบไฟฟ้า&rdquo;)
+            </p>
           </div>
 
-          {/* Category Filter Pills */}
-          <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar text-[11px] font-bold">
+          <div
+            className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar text-[11px] font-bold"
+            data-no-tab-swipe="true"
+          >
             {[
               { id: 'all', label: 'ทั้งหมด (16)' },
+              { id: 'mep', label: '⚡ ระบบไฟ A-701/702' },
               { id: 'layout', label: '📐 ผังพื้น & บริเวณ' },
               { id: 'elevation', label: '🏠 รูปด้าน & รูปตัด' },
-              { id: 'mep', label: '⚡ ระบบไฟ & EV' },
               { id: 'detail', label: '🚪 ประตู หน้าต่าง รั้ว' },
               { id: 'structure', label: '🏗️ ฐานราก & โครงสร้าง' }
-            ].map(cat => (
+            ].map((cat) => (
               <button
                 key={cat.id}
+                type="button"
                 onClick={() => setBpCategory(cat.id)}
                 className={`px-3 py-1.5 rounded-full whitespace-nowrap transition-all ${
                   bpCategory === cat.id
@@ -902,53 +913,47 @@ export default function HouseBlueprintPage({ notes, onAddNote, currentUser }) {
             ))}
           </div>
 
-          {/* Blueprints Grid */}
-          <div className="space-y-3">
-            {OFFICIAL_BLUEPRINTS
-              .filter(bp => bpCategory === 'all' || bp.category === bpCategory)
-              .map(bp => (
-                <div
-                  key={bp.id}
-                  onClick={() => setViewingImage({ src: bp.image, alt: `${bp.sheetNo}: ${bp.title}` })}
-                  className="p-3 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 hover:border-amber-400 dark:hover:border-amber-500 transition-all cursor-pointer shadow-xs group"
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-black text-xs">
-                        {bp.sheetNo}
-                      </span>
-                      <h4 className="text-xs font-bold text-stone-800 dark:text-stone-100">{bp.title}</h4>
-                    </div>
-                    <span className="text-[10px] text-stone-400 font-bold bg-stone-100 dark:bg-stone-800 px-2 py-0.5 rounded-full">
-                      {bp.scale}
+          <div className={`grid gap-3 ${isWide ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'}`}>
+            {OFFICIAL_BLUEPRINTS.filter((bp) => bpCategory === 'all' || bp.category === bpCategory).map((bp) => (
+              <div
+                key={bp.id}
+                onClick={() => setViewingImage({ src: bp.image, alt: `${bp.sheetNo}: ${bp.title}` })}
+                className="p-3 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 hover:border-amber-400 transition-all cursor-pointer shadow-xs group"
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="px-2 py-0.5 rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-black text-xs shrink-0">
+                      {bp.sheetNo}
+                    </span>
+                    <h4 className="text-xs font-bold text-stone-800 dark:text-stone-100 truncate">{bp.title}</h4>
+                  </div>
+                  <span className="text-[10px] text-stone-400 font-bold bg-stone-100 dark:bg-stone-800 px-2 py-0.5 rounded-full shrink-0">
+                    {bp.scale}
+                  </span>
+                </div>
+
+                <div className="relative rounded-2xl overflow-hidden border border-stone-200 dark:border-stone-800 bg-stone-950 mb-2">
+                  <img
+                    src={bp.image}
+                    alt={bp.title}
+                    className="w-full h-44 object-contain group-hover:scale-102 transition-transform duration-300"
+                    loading="lazy"
+                  />
+                  <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                    <span className="text-xs bg-black/75 text-white px-3 py-1.5 rounded-full flex items-center gap-1.5 font-bold shadow-md">
+                      <ZoomIn className="w-3.5 h-3.5" /> แตะเพื่อดูแบบเต็มจอ
                     </span>
                   </div>
-
-                  <div className="relative rounded-2xl overflow-hidden border border-stone-200 dark:border-stone-800 bg-stone-950 mb-2">
-                    <img
-                      src={bp.image}
-                      alt={bp.title}
-                      className="w-full h-44 object-contain group-hover:scale-102 transition-transform duration-300"
-                      loading="lazy"
-                    />
-                    <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-                      <span className="text-xs bg-black/75 text-white px-3 py-1.5 rounded-full flex items-center gap-1.5 font-bold shadow-md">
-                        <ZoomIn className="w-3.5 h-3.5" /> แตะเพื่อดูแบบเต็มจอ
-                      </span>
-                    </div>
-                  </div>
-
-                  <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-relaxed">
-                    {bp.desc}
-                  </p>
                 </div>
-              ))}
-          </div>
 
+                <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-relaxed">{bp.desc}</p>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
-      {/* Shared Bottom Sheet Drawer with Edit/Delete Hotspot buttons (Req 4) */}
+      {/* Shared Bottom Sheet Drawer */}
       <BottomSheet
         isOpen={!!activeItem}
         onClose={() => setActiveItem(null)}
@@ -971,139 +976,140 @@ export default function HouseBlueprintPage({ notes, onAddNote, currentUser }) {
         }}
       />
 
-      {/* Add / Edit Hotspot Modal (Req 4) */}
-      {editingHotspot && createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
-          <form onSubmit={handleSaveHotspot} className="w-full max-w-sm bg-white dark:bg-stone-900 rounded-3xl p-5 shadow-2xl border border-stone-200 dark:border-stone-800 space-y-3.5">
-            <div className="flex items-center justify-between pb-2 border-b border-stone-100 dark:border-stone-800">
-              <span className="text-sm font-bold text-stone-800 dark:text-stone-100">
-                {editingHotspot?.isNew ? '📍 ปักหมุดจุดใหม่บนภาพ' : '✏️ แก้ไขข้อมูลจุดนี้'}
-              </span>
-              <button type="button" onClick={() => setEditingHotspot(null)} className="p-1 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-4 gap-2">
-              <div className="col-span-1">
-                <label className="text-[11px] font-bold text-stone-500 dark:text-stone-400 block mb-1">หมายเลข</label>
-                <input
-                  type="text"
-                  value={hotspotNumber}
-                  onChange={(e) => setHotspotNumber(e.target.value)}
-                  placeholder="1"
-                  className="w-full text-xs p-2.5 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-stone-800 dark:text-stone-100 text-center font-bold focus:outline-none focus:ring-2 focus:ring-amber-500"
-                />
-              </div>
-
-              <div className="col-span-3">
-                <label className="text-[11px] font-bold text-stone-500 dark:text-stone-400 block mb-1">ชื่อจุด / ชิ้นส่วน</label>
-                <input
-                  type="text"
-                  placeholder="เช่น ซุ้มประตู, แนวไฟกิ่ง, กันสาด"
-                  value={hotspotTitle}
-                  onChange={(e) => setHotspotTitle(e.target.value)}
-                  className="w-full text-xs p-2.5 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-600 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                  required
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="text-[11px] font-bold text-stone-500 dark:text-stone-400 block mb-1">คำอธิบายย่อ</label>
-              <input
-                type="text"
-                placeholder="เช่น ระดับ +0.40 ม., ไฟ Warm White"
-                value={hotspotSubtitle}
-                onChange={(e) => setHotspotSubtitle(e.target.value)}
-                className="w-full text-xs p-2.5 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-600 focus:outline-none focus:ring-2 focus:ring-amber-500"
-              />
-            </div>
-
-            {/* Custom Construction Specs Builder (Req 6) */}
-            <div className="space-y-2 pt-1 border-t border-stone-100 dark:border-stone-800">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-stone-700 dark:text-stone-300 flex items-center gap-1">
-                  <span>📐</span> สเปกก่อสร้าง (ระบุได้เอง)
+      {/* Add / Edit Hotspot Modal */}
+      {editingHotspot &&
+        createPortal(
+          <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
+            <form
+              onSubmit={handleSaveHotspot}
+              className="w-full max-w-sm bg-white dark:bg-stone-900 rounded-3xl p-5 shadow-2xl border border-stone-200 dark:border-stone-800 space-y-3.5"
+            >
+              <div className="flex items-center justify-between pb-2 border-b border-stone-100 dark:border-stone-800">
+                <span className="text-sm font-bold text-stone-800 dark:text-stone-100">
+                  {editingHotspot?.isNew ? '📍 ปักหมุดจุดใหม่บนภาพ' : '✏️ แก้ไขข้อมูลจุดนี้'}
                 </span>
                 <button
                   type="button"
-                  onClick={() => setHotspotSpecs([...hotspotSpecs, { label: '', value: '' }])}
-                  className="text-[10px] font-bold text-amber-700 dark:text-amber-400 hover:text-amber-900 bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-800/60"
+                  onClick={() => setEditingHotspot(null)}
+                  className="p-1 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200"
                 >
-                  + เพิ่มสเปก
+                  <X className="w-4 h-4" />
                 </button>
               </div>
 
-              <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
-                {hotspotSpecs.length === 0 ? (
-                  <p className="text-[10px] text-stone-400 dark:text-stone-500 italic">ยังไม่มีสเปก กด "+ เพิ่มสเปก" ด้านบนได้เลย</p>
-                ) : (
-                  hotspotSpecs.map((spec, i) => (
+              <div className="grid grid-cols-4 gap-2">
+                <div className="col-span-1">
+                  <label className="text-[11px] font-bold text-stone-500 dark:text-stone-400 block mb-1">หมายเลข</label>
+                  <input
+                    type="text"
+                    value={hotspotNumber}
+                    onChange={(e) => setHotspotNumber(e.target.value)}
+                    placeholder="1"
+                    className="w-full text-xs p-2.5 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-stone-800 dark:text-stone-100 text-center font-bold focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                </div>
+                <div className="col-span-3">
+                  <label className="text-[11px] font-bold text-stone-500 dark:text-stone-400 block mb-1">ชื่อจุด / ชิ้นส่วน</label>
+                  <input
+                    type="text"
+                    placeholder="เช่น ซุ้มประตู, แนวไฟกิ่ง, กันสาด"
+                    value={hotspotTitle}
+                    onChange={(e) => setHotspotTitle(e.target.value)}
+                    className="w-full text-xs p-2.5 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-stone-800 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold text-stone-500 dark:text-stone-400 block mb-1">คำอธิบายย่อ</label>
+                <input
+                  type="text"
+                  placeholder="เช่น ระดับ +0.40 ม., ไฟ Warm White"
+                  value={hotspotSubtitle}
+                  onChange={(e) => setHotspotSubtitle(e.target.value)}
+                  className="w-full text-xs p-2.5 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-stone-800 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+
+              <div className="space-y-2 pt-1 border-t border-stone-100 dark:border-stone-800">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-stone-700 dark:text-stone-300">📐 สเปกก่อสร้าง</span>
+                  <button
+                    type="button"
+                    onClick={() => setHotspotSpecs([...hotspotSpecs, { label: '', value: '' }])}
+                    className="text-[10px] font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-800/60"
+                  >
+                    + เพิ่มสเปก
+                  </button>
+                </div>
+
+                <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                  {hotspotSpecs.map((spec, i) => (
                     <div key={i} className="flex gap-1.5 items-center">
                       <input
                         type="text"
-                        placeholder="เช่น ขนาด / วัสดุ"
+                        placeholder="หัวข้อ"
                         value={spec.label}
                         onChange={(e) => {
                           const updated = [...hotspotSpecs];
                           updated[i].label = e.target.value;
                           setHotspotSpecs(updated);
                         }}
-                        className="w-1/3 text-[11px] p-2 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-600 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                        className="w-1/3 text-[11px] p-2 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-stone-800 dark:text-stone-100"
                       />
                       <input
                         type="text"
-                        placeholder="เช่น 3.40x1.30 ม. / แกรนิตโต้"
+                        placeholder="รายละเอียด"
                         value={spec.value}
                         onChange={(e) => {
                           const updated = [...hotspotSpecs];
                           updated[i].value = e.target.value;
                           setHotspotSpecs(updated);
                         }}
-                        className="flex-1 text-[11px] p-2 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-stone-800 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-600 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                        className="flex-1 text-[11px] p-2 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-stone-800 dark:text-stone-100"
                       />
                       <button
                         type="button"
                         onClick={() => setHotspotSpecs(hotspotSpecs.filter((_, idx) => idx !== i))}
-                        className="p-1 text-stone-400 hover:text-rose-500 dark:hover:text-rose-400"
+                        className="p-1 text-stone-400 hover:text-rose-500"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                  ))
-                )}
+                  ))}
+                </div>
               </div>
-            </div>
 
-            <div className="flex gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setEditingHotspot(null)}
-                className="flex-1 py-2.5 rounded-2xl text-xs bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-bold hover:bg-stone-200 dark:hover:bg-stone-700 transition-colors"
-              >
-                ยกเลิก
-              </button>
-              <button
-                type="submit"
-                className={`flex-1 py-2.5 rounded-2xl text-xs font-bold text-white shadow-md ${isJob ? 'bg-sky-600' : 'bg-rose-500'}`}
-              >
-                บันทึกจุดนี้
-              </button>
-            </div>
-          </form>
-        </div>,
-        document.body
-      )}
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingHotspot(null)}
+                  className="flex-1 py-2.5 rounded-2xl text-xs bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-bold"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="submit"
+                  className={`flex-1 py-2.5 rounded-2xl text-xs font-bold text-white shadow-md ${
+                    isJob ? 'bg-sky-600' : 'bg-rose-500'
+                  }`}
+                >
+                  บันทึกจุดนี้
+                </button>
+              </div>
+            </form>
+          </div>,
+          document.body
+        )}
 
-      {/* Delete Hotspot Confirmation Modal (Req 1 & 4) */}
       <ConfirmModal
         isOpen={!!hotspotToDelete}
         title="ยืนยันการลบจุดบนภาพ"
         message={`คุณต้องการลบจุด "${hotspotToDelete?.title}" ออกจากภาพบ้านหรือไม่?`}
         onConfirm={() => {
           if (hotspotToDelete) {
-            const updated = hotspots.filter(h => h.id !== hotspotToDelete.id);
+            const updated = hotspots.filter((h) => h.id !== hotspotToDelete.id);
             setHotspots(updated);
             StorageService.saveHouseHotspots(updated);
             setHotspotToDelete(null);
@@ -1113,14 +1119,12 @@ export default function HouseBlueprintPage({ notes, onAddNote, currentUser }) {
         onCancel={() => setHotspotToDelete(null)}
       />
 
-      {/* Fullscreen Image Lightbox Modal with Download (Req 2) */}
       <ImageViewerModal
         isOpen={!!viewingImage}
         src={viewingImage?.src}
         alt={viewingImage?.alt}
         onClose={() => setViewingImage(null)}
       />
-
     </div>
   );
 }

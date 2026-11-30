@@ -19,7 +19,7 @@ export default function App() {
     return localStorage.getItem('home_current_user') || 'JOB';
   });
 
-  // Day vs Night Mode (Req 2)
+  // Day vs Night Mode
   const [theme, setTheme] = useState(() => {
     return localStorage.getItem('home_theme') || 'light';
   });
@@ -34,20 +34,25 @@ export default function App() {
   }, [theme]);
 
   const handleToggleTheme = () => {
-    setTheme(prev => prev === 'light' ? 'dark' : 'light');
+    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
   };
 
-  // Desktop vs Mobile View Mode (Req 1)
+  // Desktop vs Mobile View Mode
   const [viewMode, setViewMode] = useState(() => {
     const saved = localStorage.getItem('home_view_mode');
     if (saved) return saved;
     return typeof window !== 'undefined' && window.innerWidth >= 1024 ? 'desktop' : 'mobile';
   });
 
-  // Active navigation tab for mobile mode
-  // 'notes' | 'status' | 'finance' | 'house'
+  // Active navigation tab for mobile mode ('notes' | 'status' | 'finance' | 'house')
   const [activeTab, setActiveTab] = useState('notes');
   const activeIndex = TABS.indexOf(activeTab);
+
+  // Shared House Sub-Tab ('newplan' | 'cctv' | 'electrical' | 'house3d' | 'blueprints')
+  const [houseSubTab, setHouseSubTab] = useState('newplan');
+
+  // Desktop Top Workspace Mode ('dashboard' | 'house_full')
+  const [desktopWorkspace, setDesktopWorkspace] = useState('dashboard');
 
   // Desktop 3rd Column tab switcher ('finance' | 'house')
   const [desktopCol3Tab, setDesktopCol3Tab] = useState('finance');
@@ -66,16 +71,17 @@ export default function App() {
   const [expenses, setExpenses] = useState(StorageService.getExpenses());
   const [notifications, setNotifications] = useState(StorageService.getNotifications());
 
-  // Touch Swipe Gesture State (Req 3: iOS Duo finger-following swipe)
+  // Touch Swipe Gesture State
   const [touchState, setTouchState] = useState({
+    activeGesture: false,
     startX: 0,
     startY: 0,
     dragOffset: 0,
     isDragging: false,
-    directionLocked: null // 'horizontal' | 'vertical' | null
+    directionLocked: null
   });
 
-  // Background Automatic & Realtime Cloud Sync between devices (Req 7)
+  // Background Automatic & Realtime Cloud Sync between devices
   useEffect(() => {
     const handleSyncData = (serverData) => {
       if (!serverData) return;
@@ -86,7 +92,6 @@ export default function App() {
       setSyncStatus(StorageService.getSyncStatus());
     };
 
-    // 1. Initial sync
     setIsSyncing(true);
     StorageService.pullServerSync().then((data) => {
       handleSyncData(data);
@@ -94,10 +99,8 @@ export default function App() {
       setSyncStatus(StorageService.getSyncStatus());
     });
 
-    // 2. Realtime WebSocket subscription (Instant sync on 4G/Cloud)
     const unsubscribe = StorageService.subscribeRealtimeSync(handleSyncData);
 
-    // 3. Fallback interval polling
     const interval = setInterval(() => {
       StorageService.pullServerSync().then((data) => {
         handleSyncData(data);
@@ -111,21 +114,18 @@ export default function App() {
     };
   }, []);
 
-  // Switch profile handler (JOB <-> Pealpeal)
   const handleSwitchUser = () => {
     const nextUser = currentUser === 'JOB' ? 'Pealpeal' : 'JOB';
     setCurrentUser(nextUser);
     localStorage.setItem('home_current_user', nextUser);
   };
 
-  // Toggle View Mode (Mobile <-> Desktop) (Req 1)
   const handleToggleViewMode = () => {
     const next = viewMode === 'mobile' ? 'desktop' : 'mobile';
     setViewMode(next);
     localStorage.setItem('home_view_mode', next);
   };
 
-  // Note actions
   const handleAddNote = (newNoteData) => {
     const updated = StorageService.addNote(newNoteData);
     setNotes(updated);
@@ -144,14 +144,12 @@ export default function App() {
     setNotifications(StorageService.getNotifications());
   };
 
-  // Stage actions
   const handleUpdateStages = (newStages) => {
     StorageService.saveStages(newStages);
     setStages(newStages);
     setNotifications(StorageService.getNotifications());
   };
 
-  // Expense actions
   const handleAddExpense = (exp) => {
     const updated = StorageService.addExpense(exp);
     setExpenses(updated);
@@ -170,10 +168,10 @@ export default function App() {
     setNotifications(StorageService.getNotifications());
   };
 
-  // Notification navigation handler (Req 3)
   const handleNotificationClick = (targetTab, targetId) => {
     if (targetTab) {
       setActiveTab(targetTab);
+      if (viewMode === 'desktop') setDesktopWorkspace('dashboard');
     }
     if (targetId) {
       setTargetNoteId(targetId);
@@ -191,11 +189,16 @@ export default function App() {
     setNotifications(updated);
   };
 
-  // Touch Swipe Handlers (iOS Duo Finger Tracking - Req 3)
+  // Touch Swipe Handlers (guarded against interactive maps, sliders & scrollable tables)
   const handleTouchStart = (e) => {
     if (viewMode === 'desktop') return;
+    if (e.target?.closest?.('[data-no-tab-swipe]')) {
+      setTouchState((prev) => ({ ...prev, activeGesture: false }));
+      return;
+    }
     const touch = e.touches[0];
     setTouchState({
+      activeGesture: true,
       startX: touch.clientX,
       startY: touch.clientY,
       dragOffset: 0,
@@ -205,14 +208,13 @@ export default function App() {
   };
 
   const handleTouchMove = (e) => {
-    if (viewMode === 'desktop') return;
+    if (viewMode === 'desktop' || !touchState.activeGesture) return;
     const touch = e.touches[0];
     const deltaX = touch.clientX - touchState.startX;
     const deltaY = touch.clientY - touchState.startY;
 
     let locked = touchState.directionLocked;
     if (!locked) {
-      // Determine gesture direction
       if (Math.abs(deltaY) > 8 && Math.abs(deltaY) > Math.abs(deltaX)) {
         locked = 'vertical';
       } else if (Math.abs(deltaX) > 8 && Math.abs(deltaX) > Math.abs(deltaY)) {
@@ -222,12 +224,12 @@ export default function App() {
 
     if (locked === 'horizontal') {
       let effectiveDelta = deltaX;
-      // Rubber-band resistance at boundary edges
       if ((activeIndex === 0 && deltaX > 0) || (activeIndex === TABS.length - 1 && deltaX < 0)) {
         effectiveDelta = deltaX * 0.25;
       }
 
       setTouchState({
+        activeGesture: true,
         startX: touchState.startX,
         startY: touchState.startY,
         dragOffset: effectiveDelta,
@@ -235,7 +237,7 @@ export default function App() {
         directionLocked: 'horizontal'
       });
     } else if (locked === 'vertical') {
-      setTouchState(prev => ({
+      setTouchState((prev) => ({
         ...prev,
         directionLocked: 'vertical'
       }));
@@ -244,8 +246,8 @@ export default function App() {
 
   const handleTouchEnd = () => {
     if (viewMode === 'desktop') return;
-    if (touchState.isDragging && touchState.directionLocked === 'horizontal') {
-      const threshold = 50; // swipe threshold in px
+    if (touchState.activeGesture && touchState.isDragging && touchState.directionLocked === 'horizontal') {
+      const threshold = 50;
       if (touchState.dragOffset < -threshold && activeIndex < TABS.length - 1) {
         setActiveTab(TABS[activeIndex + 1]);
       } else if (touchState.dragOffset > threshold && activeIndex > 0) {
@@ -254,6 +256,7 @@ export default function App() {
     }
 
     setTouchState({
+      activeGesture: false,
       startX: 0,
       startY: 0,
       dragOffset: 0,
@@ -262,10 +265,13 @@ export default function App() {
     });
   };
 
+  const openDesktopHouseSubTab = (sub) => {
+    setHouseSubTab(sub);
+    setDesktopWorkspace('house_full');
+  };
+
   return (
     <div className="min-h-screen bg-slate-50/70 dark:bg-stone-950 text-stone-800 dark:text-stone-100 flex flex-col font-sans antialiased selection:bg-amber-200 overflow-x-hidden transition-colors duration-200">
-      
-      {/* Sticky Mobile/Desktop Header with Notification Bell, Profile Switcher, Day/Night & Mode Toggle */}
       <Header
         currentUser={currentUser}
         onSwitchUser={handleSwitchUser}
@@ -281,110 +287,198 @@ export default function App() {
         onOpenSyncModal={() => setIsSyncModalOpen(true)}
       />
 
-      {/* ================= DESKTOP 3-COLUMN DASHBOARD (Req 1) ================= */}
+      {/* ================= DESKTOP MODE ================= */}
       {viewMode === 'desktop' ? (
-        <main className="flex-1 w-full max-w-7xl mx-auto px-6 py-4 animate-fade-in">
-          <div className="grid grid-cols-12 gap-5 items-start">
-            
-            {/* Column 1: โน้ต & ไอเดียล่าสุด */}
-            <section className="col-span-12 lg:col-span-4 bg-white/70 dark:bg-stone-900/80 backdrop-blur-sm rounded-3xl border border-stone-200/90 dark:border-stone-800 shadow-xs p-3">
-              <div className="flex items-center justify-between pb-2 mb-2 border-b border-stone-100 dark:border-stone-800 px-2">
-                <span className="text-xs font-black text-stone-800 dark:text-stone-200 flex items-center gap-1.5">
-                  <span>📝</span> บันทึก & ไอเดีย ({notes.length})
-                </span>
-                <span className="text-[10px] bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold px-2 py-0.5 rounded-full">
-                  คอลัมน์ที่ 1
-                </span>
-              </div>
-              <NotesPage
-                notes={notes}
-                onAddNote={handleAddNote}
-                onUpdateNote={handleUpdateNote}
-                onDeleteNote={handleDeleteNote}
-                currentUser={currentUser}
-                targetNoteId={targetNoteId}
-              />
-            </section>
+        <main className="flex-1 w-full max-w-7xl mx-auto px-6 py-4 space-y-4 animate-fade-in">
+          {/* Desktop Primary Mode Navigation Bar */}
+          <div
+            role="tablist"
+            aria-label="โหมดการทำงานหลักบนจอคอมพิวเตอร์"
+            className="flex flex-wrap items-center gap-1.5 p-1.5 bg-white/90 dark:bg-stone-900/90 backdrop-blur-xs rounded-2xl border border-stone-200/90 dark:border-stone-800 shadow-xs"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={desktopWorkspace === 'dashboard'}
+              onClick={() => setDesktopWorkspace('dashboard')}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border-b-2 ${
+                desktopWorkspace === 'dashboard'
+                  ? 'bg-amber-50 dark:bg-stone-800 text-stone-950 dark:text-amber-300 border-amber-500 shadow-xs'
+                  : 'text-stone-600 dark:text-stone-400 border-transparent hover:text-stone-900 dark:hover:text-stone-200'
+              }`}
+            >
+              📊 แดชบอร์ด 3 คอลัมน์ (โน้ต • งาน • การเงิน)
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={desktopWorkspace === 'house_full' && houseSubTab === 'newplan'}
+              onClick={() => openDesktopHouseSubTab('newplan')}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border-b-2 ${
+                desktopWorkspace === 'house_full' && ['newplan', 'house3d', 'blueprints'].includes(houseSubTab)
+                  ? 'bg-amber-50 dark:bg-stone-800 text-stone-950 dark:text-amber-300 border-[#8B6F4E] dark:border-amber-400 shadow-xs'
+                  : 'text-stone-600 dark:text-stone-400 border-transparent hover:text-stone-900 dark:hover:text-stone-200'
+              }`}
+            >
+              🏡 โหมดผังบ้านใหม่ (2D/3D)
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={desktopWorkspace === 'house_full' && houseSubTab === 'cctv'}
+              onClick={() => openDesktopHouseSubTab('cctv')}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border-b-2 ${
+                desktopWorkspace === 'house_full' && houseSubTab === 'cctv'
+                  ? 'bg-indigo-50 dark:bg-stone-800 text-indigo-900 dark:text-indigo-300 border-indigo-600 shadow-xs'
+                  : 'text-stone-600 dark:text-stone-400 border-transparent hover:text-stone-900 dark:hover:text-stone-200'
+              }`}
+            >
+              📹 ระบบ CCTV + Internet
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={desktopWorkspace === 'house_full' && houseSubTab === 'electrical'}
+              onClick={() => openDesktopHouseSubTab('electrical')}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border-b-2 ${
+                desktopWorkspace === 'house_full' && houseSubTab === 'electrical'
+                  ? 'bg-amber-50 dark:bg-stone-800 text-amber-900 dark:text-amber-300 border-amber-500 shadow-xs'
+                  : 'text-stone-600 dark:text-stone-400 border-transparent hover:text-stone-900 dark:hover:text-stone-200'
+              }`}
+            >
+              ⚡ ระบบไฟฟ้า & ตารางเปรียบเทียบ
+            </button>
+          </div>
 
-            {/* Column 2: ความคืบหน้า & ไทม์ไลน์ก่อสร้าง */}
-            <section className="col-span-12 lg:col-span-4 bg-white/70 dark:bg-stone-900/80 backdrop-blur-sm rounded-3xl border border-stone-200/90 dark:border-stone-800 shadow-xs p-3">
-              <div className="flex items-center justify-between pb-2 mb-2 border-b border-stone-100 dark:border-stone-800 px-2">
-                <span className="text-xs font-black text-stone-800 dark:text-stone-200 flex items-center gap-1.5">
-                  <span>🏗️</span> ความคืบหน้างาน ({stages.filter(s => s.status === 'done').length}/{stages.length})
-                </span>
-                <span className="text-[10px] bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-bold px-2 py-0.5 rounded-full">
-                  คอลัมน์ที่ 2
-                </span>
-              </div>
-              <StatusPage
-                stages={stages}
-                onUpdateStages={handleUpdateStages}
-                currentUser={currentUser}
-              />
-            </section>
-
-            {/* Column 3: คุมงบการเงิน & ผังบ้าน 3D (สลับดูได้สะดวก) */}
-            <section className="col-span-12 lg:col-span-4 bg-white/70 dark:bg-stone-900/80 backdrop-blur-sm rounded-3xl border border-stone-200/90 dark:border-stone-800 shadow-xs p-3 space-y-3">
-              {/* Column 3 Tab Switcher */}
-              <div className="flex p-1 bg-stone-100 dark:bg-stone-800 rounded-2xl text-xs font-bold text-stone-600 dark:text-stone-400">
-                <button
-                  onClick={() => setDesktopCol3Tab('finance')}
-                  className={`flex-1 py-1.5 rounded-xl transition-all flex items-center justify-center gap-1 ${
-                    desktopCol3Tab === 'finance' ? 'bg-white dark:bg-stone-700 text-stone-900 dark:text-white shadow-xs font-black' : 'hover:text-stone-900 dark:hover:text-stone-200'
-                  }`}
-                >
-                  <span>💰</span> การเงิน & คุมงบ
-                </button>
-                <button
-                  onClick={() => setDesktopCol3Tab('house')}
-                  className={`flex-1 py-1.5 rounded-xl transition-all flex items-center justify-center gap-1 ${
-                    desktopCol3Tab === 'house' ? 'bg-white dark:bg-stone-700 text-stone-900 dark:text-white shadow-xs font-black' : 'hover:text-stone-900 dark:hover:text-stone-200'
-                  }`}
-                >
-                  <span>🏠</span> ผังบ้าน 3D & สเปก
-                </button>
-              </div>
-
-              {desktopCol3Tab === 'finance' ? (
-                <FinancePage
-                  expenses={expenses}
-                  onAddExpense={handleAddExpense}
-                  onUpdateExpense={handleUpdateExpense}
-                  onDeleteExpense={handleDeleteExpense}
-                  currentUser={currentUser}
-                />
-              ) : (
-                <HouseBlueprintPage
+          {desktopWorkspace === 'house_full' ? (
+            <HouseBlueprintPage
+              notes={notes}
+              onAddNote={handleAddNote}
+              currentUser={currentUser}
+              isWide={true}
+              externalSubTab={houseSubTab}
+              onExternalSubTabChange={setHouseSubTab}
+            />
+          ) : (
+            <div className="grid grid-cols-12 gap-5 items-start">
+              {/* Column 1: Notes */}
+              <section className="col-span-12 lg:col-span-4 bg-white/70 dark:bg-stone-900/80 backdrop-blur-sm rounded-3xl border border-stone-200/90 dark:border-stone-800 shadow-xs p-3">
+                <div className="flex items-center justify-between pb-2 mb-2 border-b border-stone-100 dark:border-stone-800 px-2">
+                  <span className="text-xs font-black text-stone-800 dark:text-stone-200 flex items-center gap-1.5">
+                    <span>📝</span> บันทึก & ไอเดีย ({notes.length})
+                  </span>
+                  <span className="text-[10px] bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold px-2 py-0.5 rounded-full">
+                    คอลัมน์ที่ 1
+                  </span>
+                </div>
+                <NotesPage
                   notes={notes}
                   onAddNote={handleAddNote}
+                  onUpdateNote={handleUpdateNote}
+                  onDeleteNote={handleDeleteNote}
+                  currentUser={currentUser}
+                  targetNoteId={targetNoteId}
+                />
+              </section>
+
+              {/* Column 2: Status */}
+              <section className="col-span-12 lg:col-span-4 bg-white/70 dark:bg-stone-900/80 backdrop-blur-sm rounded-3xl border border-stone-200/90 dark:border-stone-800 shadow-xs p-3">
+                <div className="flex items-center justify-between pb-2 mb-2 border-b border-stone-100 dark:border-stone-800 px-2">
+                  <span className="text-xs font-black text-stone-800 dark:text-stone-200 flex items-center gap-1.5">
+                    <span>🏗️</span> ความคืบหน้างาน ({stages.filter((s) => s.status === 'done').length}/{stages.length})
+                  </span>
+                  <span className="text-[10px] bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-bold px-2 py-0.5 rounded-full">
+                    คอลัมน์ที่ 2
+                  </span>
+                </div>
+                <StatusPage
+                  stages={stages}
+                  onUpdateStages={handleUpdateStages}
                   currentUser={currentUser}
                 />
-              )}
-            </section>
+              </section>
 
-          </div>
+              {/* Column 3: Finance & Quick House Mode Switcher */}
+              <section className="col-span-12 lg:col-span-4 bg-white/70 dark:bg-stone-900/80 backdrop-blur-sm rounded-3xl border border-stone-200/90 dark:border-stone-800 shadow-xs p-3 space-y-3">
+                <div className="flex p-1 bg-stone-100 dark:bg-stone-800 rounded-2xl text-xs font-bold text-stone-600 dark:text-stone-400">
+                  <button
+                    type="button"
+                    onClick={() => setDesktopCol3Tab('finance')}
+                    className={`flex-1 py-1.5 rounded-xl transition-all flex items-center justify-center gap-1 ${
+                      desktopCol3Tab === 'finance'
+                        ? 'bg-white dark:bg-stone-700 text-stone-900 dark:text-white shadow-xs font-black'
+                        : 'hover:text-stone-900 dark:hover:text-stone-200'
+                    }`}
+                  >
+                    <span>💰</span> การเงิน & คุมงบ
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDesktopCol3Tab('house')}
+                    className={`flex-1 py-1.5 rounded-xl transition-all flex items-center justify-center gap-1 ${
+                      desktopCol3Tab === 'house'
+                        ? 'bg-white dark:bg-stone-700 text-stone-900 dark:text-white shadow-xs font-black'
+                        : 'hover:text-stone-900 dark:hover:text-stone-200'
+                    }`}
+                  >
+                    <span>🏡</span> ผังบ้านใหม่ • CCTV • ไฟ
+                  </button>
+                </div>
+
+                {desktopCol3Tab === 'finance' ? (
+                  <FinancePage
+                    expenses={expenses}
+                    onAddExpense={handleAddExpense}
+                    onUpdateExpense={handleUpdateExpense}
+                    onDeleteExpense={handleDeleteExpense}
+                    currentUser={currentUser}
+                  />
+                ) : (
+                  <div className="space-y-2">
+                    <div className="px-2 pt-1 flex items-center justify-between text-[11px]">
+                      <span className="font-bold text-stone-500 dark:text-stone-400">ต้องการดูผังและตารางเต็มจอ?</span>
+                      <button
+                        type="button"
+                        onClick={() => setDesktopWorkspace('house_full')}
+                        className="px-2.5 py-1 rounded-xl bg-amber-500 text-stone-950 font-bold text-[10px] shadow-xs"
+                      >
+                        ⤢ ขยายเต็มความกว้างจอ
+                      </button>
+                    </div>
+                    <HouseBlueprintPage
+                      notes={notes}
+                      onAddNote={handleAddNote}
+                      currentUser={currentUser}
+                      isWide={false}
+                      externalSubTab={houseSubTab}
+                      onExternalSubTabChange={setHouseSubTab}
+                    />
+                  </div>
+                )}
+              </section>
+            </div>
+          )}
         </main>
       ) : (
-        /* ================= MOBILE FINGER-TRACKING SWIPEABLE CAROUSEL (Req 3) ================= */
+        /* ================= MOBILE SWIPEABLE CAROUSEL ================= */
         <>
-          <main 
+          <main
             className="flex-1 w-full max-w-md mx-auto overflow-hidden relative select-none"
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
             onTouchCancel={handleTouchEnd}
           >
-            {/* Sliding Multi-tab Strip with iOS-style Spring & 1:1 Finger Tracking */}
-            <div 
+            <div
               className="flex w-full will-change-transform"
               style={{
                 transform: `translateX(calc(-${activeIndex * 100}% + ${touchState.dragOffset}px))`,
-                transition: touchState.isDragging 
-                  ? 'none' 
+                transition: touchState.isDragging
+                  ? 'none'
                   : 'transform 0.35s cubic-bezier(0.2, 0.95, 0.35, 1)'
               }}
             >
-              {/* Tab 0: Notes & Ideas */}
+              {/* Tab 0: Notes */}
               <div className="w-full shrink-0 min-w-full">
                 <NotesPage
                   notes={notes}
@@ -396,7 +490,7 @@ export default function App() {
                 />
               </div>
 
-              {/* Tab 1: Construction Progress Status */}
+              {/* Tab 1: Status */}
               <div className="w-full shrink-0 min-w-full">
                 <StatusPage
                   stages={stages}
@@ -405,7 +499,7 @@ export default function App() {
                 />
               </div>
 
-              {/* Tab 2: Finance & Budget */}
+              {/* Tab 2: Finance */}
               <div className="w-full shrink-0 min-w-full">
                 <FinancePage
                   expenses={expenses}
@@ -416,22 +510,30 @@ export default function App() {
                 />
               </div>
 
-              {/* Tab 3: House Blueprint & Specs */}
+              {/* Tab 3: House Blueprint, CCTV + Internet & Electrical */}
               <div className="w-full shrink-0 min-w-full">
                 <HouseBlueprintPage
                   notes={notes}
                   onAddNote={handleAddNote}
                   currentUser={currentUser}
+                  isWide={false}
+                  externalSubTab={houseSubTab}
+                  onExternalSubTabChange={setHouseSubTab}
                 />
               </div>
             </div>
           </main>
 
-          {/* Mobile Bottom Navigation Bar (4 Main Tabs) */}
           <BottomNav
             activeTab={activeTab}
+            houseSubTab={houseSubTab}
             onChangeTab={(tab) => {
               setActiveTab(tab);
+              setTargetNoteId(null);
+            }}
+            onSelectHouseTab={(sub) => {
+              setActiveTab('house');
+              setHouseSubTab(sub);
               setTargetNoteId(null);
             }}
             currentUser={currentUser}
@@ -439,10 +541,8 @@ export default function App() {
         </>
       )}
 
-      {/* PWA Smart Install Prompt Popup (Req 3) */}
       <InstallPwaModal />
 
-      {/* Cloud Sync & Realtime Settings Modal */}
       <SyncModal
         isOpen={isSyncModalOpen}
         onClose={() => setIsSyncModalOpen(false)}
@@ -456,7 +556,6 @@ export default function App() {
           }
         }}
       />
-
     </div>
   );
 }
