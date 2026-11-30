@@ -30,7 +30,7 @@ import {
   calculateCameraWifi
 } from '../data/housePlanData';
 
-const STORAGE_CAM_KEY = 'home_cctv_cameras_v2';
+const STORAGE_CAM_KEY = 'home_cctv_cameras_v3';
 const STORAGE_MESH_KEY = 'home_cctv_mesh_v1';
 
 export default function CctvInternetTab({ isWide = false }) {

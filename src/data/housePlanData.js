@@ -75,16 +75,16 @@ export const RECOMMENDED_CAMERAS = [
   },
   {
     id: 'C6',
-    name: 'C6: โถงกลางภายในบ้าน',
+    name: 'C6: มุมขวาบนประตูหน้า (โถง/ทำงาน/ครัว)',
     model: 'C230',
-    x: 6.35,
-    y: 6.65,
-    angle: 20,
-    baseAngle: 20,
-    range: 9.5,
+    x: 9.65,
+    y: 3.65,
+    angle: 132,
+    baseAngle: 132,
+    range: 11.0,
     recMode: 'motion',
     panSweep: false,
-    mountHeight: '3.00 ม. (ติดฝ้ากลับหัว) / 2.50 ม.'
+    mountHeight: '2.80–3.00 ม. (ติดกลับหัวบนขอบฝ้านอก พ้นแอร์ AIR-1)'
   }
 ];
 
@@ -276,7 +276,7 @@ export const NEW_PLAN_ROOMS = [
 export const CCTV_EQUIPMENT_LIST = [
   { item: 'TP-Link Tapo C545D (Dual-Lens 2K 3MP+3MP)', qty: '1 ตัว', color: 'text-purple-700 dark:text-purple-400', role: 'C3-4 มุมห้องน้ำ 1 (สูง 2.7–3.0 ม.) เลนส์บน Wide 165° คุมหลังบ้าน+สวนล่าง + เลนส์ล่าง PTZ คุมสวนเหนือ (นับ 2 ช่องใน H500)' },
   { item: 'TP-Link Tapo C320WS (2K 4MP มุมคงที่)', qty: '3 ตัว', color: 'text-teal-700 dark:text-teal-400', role: 'C1 โรงรถ+ประตูรั้ว (24/7, สูง 2.6–2.75 ม.), C2 เฉลียง+หน้าบ้าน (24/7, สูง 2.6–2.7 ม.), C5 ข้างบ้านตะวันตก (Motion, สูง 2.6–2.8 ม.)' },
-  { item: 'TP-Link Tapo C230 (3K 5MP ในบ้าน 360°)', qty: '1 ตัว', color: 'text-amber-700 dark:text-amber-400', role: 'C6 บนฝ้าโถงรับแขก (สูง 3.0 ม. กลับหัว) คุมประตูหน้า+กระจกห้องทำงาน+ครัว (Motion)' },
+  { item: 'TP-Link Tapo C230 (3K 5MP ในบ้าน 360°)', qty: '1 ตัว', color: 'text-amber-700 dark:text-amber-400', role: 'C6 มุมขวาบนประตูหน้าบ้าน สูง 2.8–3.0 ม. ติดขอบฝ้านอกกลับหัว มองทะลุห้องทำงานและครัว (Motion)' },
   { item: 'ISP Wi-Fi 6 Router + Mesh Wi-Fi 6 (1 ตัว)', qty: '1 ชุด', color: 'text-indigo-700 dark:text-indigo-400', role: 'Router หลักในห้องทำงาน + ตัวลูก Mesh 1 ตัวในห้องนอนใหญ่ (เสียบสาย LAN ผนัง H=1.20 ม.)' },
   { item: 'Tapo H500 + Samsung 870 EVO 2TB 2.5" SATA', qty: '1 ชุด', color: 'text-stone-800 dark:text-stone-200', role: 'วางในห้องทำงาน ต่อสาย LAN สั้นเข้า Router หลัก เก็บวิดีโอย้อนหลังครบ ~30 วัน' },
   { item: 'CyberPower BU800E UPS (800VA/480W)', qty: '1 เครื่อง', color: 'text-stone-800 dark:text-stone-200', role: 'วางในห้องทำงาน สำรองไฟให้ ISP Router + Tapo H500 ตอนไฟดับ' },
