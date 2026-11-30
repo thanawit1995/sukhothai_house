@@ -416,31 +416,37 @@ export default function House3DScene({
       }
 
       if (showFOV && !povMode) {
-        const hitPts = computeOccludedFOVPoints(cam);
-        const vertices = [];
-        const floorLocalY = -(mountY - 0.12);
-        for (let i = 0; i < hitPts.length - 1; i++) {
-          const p1 = hitPts[i];
-          const p2 = hitPts[i + 1];
-          vertices.push(
-            0, 0, 0,
-            p1.x - cam.x, floorLocalY, p1.y - cam.y,
-            p2.x - cam.x, floorLocalY, p2.y - cam.y
-          );
+        const cones = [{ ang: cam.angle, fov: spec.fov, op: cam.id === selectedCamId ? 0.28 : 0.17 }];
+        if (cam.model === 'C545D' && spec.ptzFov) {
+          cones.push({ ang: cam.ptzAngle ?? 320, fov: spec.ptzFov, op: cam.id === selectedCamId ? 0.24 : 0.15 });
         }
-        const fovGeo = new THREE.BufferGeometry();
-        fovGeo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-        const fovMesh = new THREE.Mesh(
-          fovGeo,
-          new THREE.MeshBasicMaterial({
-            color: colHex,
-            transparent: true,
-            opacity: cam.id === selectedCamId ? 0.28 : 0.17,
-            side: THREE.DoubleSide,
-            depthWrite: false
-          })
-        );
-        g.add(fovMesh);
+        cones.forEach((cone) => {
+          const hitPts = computeOccludedFOVPoints(cam, cone.ang, cone.fov);
+          const vertices = [];
+          const floorLocalY = -(mountY - 0.12);
+          for (let i = 0; i < hitPts.length - 1; i++) {
+            const p1 = hitPts[i];
+            const p2 = hitPts[i + 1];
+            vertices.push(
+              0, 0, 0,
+              p1.x - cam.x, floorLocalY, p1.y - cam.y,
+              p2.x - cam.x, floorLocalY, p2.y - cam.y
+            );
+          }
+          const fovGeo = new THREE.BufferGeometry();
+          fovGeo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+          const fovMesh = new THREE.Mesh(
+            fovGeo,
+            new THREE.MeshBasicMaterial({
+              color: colHex,
+              transparent: true,
+              opacity: cone.op,
+              side: THREE.DoubleSide,
+              depthWrite: false
+            })
+          );
+          g.add(fovMesh);
+        });
       }
 
       g.position.set(cam.x, mountY, cam.y);

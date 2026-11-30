@@ -30,7 +30,7 @@ import {
   calculateCameraWifi
 } from '../data/housePlanData';
 
-const STORAGE_CAM_KEY = 'home_cctv_cameras_v1';
+const STORAGE_CAM_KEY = 'home_cctv_cameras_v2';
 const STORAGE_MESH_KEY = 'home_cctv_mesh_v1';
 
 export default function CctvInternetTab({ isWide = false }) {
@@ -126,6 +126,13 @@ export default function CctvInternetTab({ isWide = false }) {
         return prev.map((c) => {
           const spec = MODEL_SPECS[c.model];
           if (c.panSweep && spec?.canPan && (!dragRef.current || dragRef.current.id !== c.id)) {
+            if (c.model === 'C545D') {
+              const basePtz = c.basePtzAngle ?? 320;
+              return {
+                ...c,
+                ptzAngle: normalizeAngle(basePtz + Math.sin(now * 0.0009) * 55)
+              };
+            }
             return {
               ...c,
               angle: normalizeAngle(c.baseAngle + Math.sin(now * 0.0009) * 55)
@@ -161,7 +168,7 @@ export default function CctvInternetTab({ isWide = false }) {
     evt.stopPropagation();
     evt.currentTarget.setPointerCapture?.(evt.pointerId);
     dragRef.current = { type, id };
-    if (type === 'cam' || type === 'angle') {
+    if (type === 'cam' || type === 'angle' || type === 'ptzAngle') {
       setSelectedCamId(id);
     }
   };
@@ -184,6 +191,14 @@ export default function CctvInternetTab({ isWide = false }) {
           if (c.id !== drag.id) return c;
           const deg = Math.round(normalizeAngle((Math.atan2(pos.y - c.y, pos.x - c.x) * 180) / Math.PI));
           return { ...c, angle: deg, baseAngle: deg };
+        })
+      );
+    } else if (drag.type === 'ptzAngle') {
+      setCameras((prev) =>
+        prev.map((c) => {
+          if (c.id !== drag.id) return c;
+          const deg = Math.round(normalizeAngle((Math.atan2(pos.y - c.y, pos.x - c.x) * 180) / Math.PI));
+          return { ...c, ptzAngle: deg, basePtzAngle: deg };
         })
       );
     } else if (drag.type === 'mesh') {
@@ -225,8 +240,12 @@ export default function CctvInternetTab({ isWide = false }) {
   const selectedSpec = MODEL_SPECS[selectedCam?.model] || MODEL_SPECS.C320WS;
   const selectedWifi = selectedCam ? calculateCameraWifi(selectedCam, meshNodes) : null;
 
-  const count247 = cameras.filter((c) => c.recMode === '24/7').length;
-  const countMotion = cameras.length - count247;
+  const count247 = cameras
+    .filter((c) => c.recMode === '24/7')
+    .reduce((sum, c) => sum + (MODEL_SPECS[c.model]?.h500Channels || 1), 0);
+  const countMotion = cameras
+    .filter((c) => c.recMode !== '24/7')
+    .reduce((sum, c) => sum + (MODEL_SPECS[c.model]?.h500Channels || 1), 0);
   const wireLen = (
     Math.abs(meshNodes[1].x - meshNodes[0].x) +
     Math.abs(meshNodes[1].y - meshNodes[0].y) +
@@ -298,7 +317,7 @@ export default function CctvInternetTab({ isWide = false }) {
                 </span>
               </div>
               <p className="text-[11px] text-stone-500 dark:text-stone-400">
-                Router หลักห้องทำงาน + Mesh ห้องนอนใหญ่ (สาย LAN CAT6) • กล้อง 6 ตัวเข้า H500
+                Router หลักห้องทำงาน + Mesh ห้องนอนใหญ่ (สาย LAN CAT6) • กล้อง {cameras.length} ตัว ({cameras.reduce((s, c) => s + (MODEL_SPECS[c.model]?.h500Channels || 1), 0)} สตรีม) เข้า H500
               </p>
             </div>
           </div>
@@ -496,21 +515,41 @@ export default function CctvInternetTab({ isWide = false }) {
                         {cameras.map((cam) => {
                           const spec = MODEL_SPECS[cam.model] || MODEL_SPECS.C320WS;
                           const isSel = cam.id === selectedCam?.id;
-                          const hitPts = computeOccludedFOVPoints(cam);
+                          const hitPts = computeOccludedFOVPoints(cam, cam.angle, spec.fov);
                           const polyPoints =
                             `${cam.x.toFixed(2)},${cam.y.toFixed(2)} ` +
                             hitPts.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ');
+                          const ptzPts =
+                            cam.model === 'C545D' && spec.ptzFov
+                              ? computeOccludedFOVPoints(cam, cam.ptzAngle ?? 320, spec.ptzFov)
+                              : null;
+                          const ptzPoly = ptzPts
+                            ? `${cam.x.toFixed(2)},${cam.y.toFixed(2)} ` +
+                              ptzPts.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ')
+                            : null;
                           return (
-                            <polygon
-                              key={`fov-${cam.id}`}
-                              points={polyPoints}
-                              fill={spec.color}
-                              fillOpacity={isSel ? 0.3 : 0.16}
-                              stroke={spec.color}
-                              strokeWidth={isSel ? 0.06 : 0.03}
-                              strokeOpacity="0.68"
-                              strokeLinejoin="round"
-                            />
+                            <g key={`fov-${cam.id}`}>
+                              <polygon
+                                points={polyPoints}
+                                fill={spec.color}
+                                fillOpacity={isSel ? 0.3 : 0.16}
+                                stroke={spec.color}
+                                strokeWidth={isSel ? 0.06 : 0.03}
+                                strokeOpacity="0.68"
+                                strokeLinejoin="round"
+                              />
+                              {ptzPoly && (
+                                <polygon
+                                  points={ptzPoly}
+                                  fill="#A855F7"
+                                  fillOpacity={isSel ? 0.28 : 0.15}
+                                  stroke="#9333EA"
+                                  strokeWidth={isSel ? 0.055 : 0.03}
+                                  strokeDasharray="0.18 0.09"
+                                  strokeLinejoin="round"
+                                />
+                              )}
+                            </g>
                           );
                         })}
                       </g>
@@ -776,6 +815,10 @@ export default function CctvInternetTab({ isWide = false }) {
                         const hx = cam.x + handleDist * Math.cos(centerRad);
                         const hy = cam.y + handleDist * Math.sin(centerRad);
 
+                        const ptzRad = ((cam.ptzAngle ?? 320) * Math.PI) / 180;
+                        const px = cam.x + handleDist * Math.cos(ptzRad);
+                        const py = cam.y + handleDist * Math.sin(ptzRad);
+
                         return (
                           <g key={`cam-${cam.id}`}>
                             <line
@@ -798,6 +841,30 @@ export default function CctvInternetTab({ isWide = false }) {
                               style={{ cursor: 'pointer' }}
                               onPointerDown={(e) => startDrag(e, 'angle', cam.id)}
                             />
+                            {cam.model === 'C545D' && (
+                              <>
+                                <line
+                                  x1={cam.x}
+                                  y1={cam.y}
+                                  x2={px}
+                                  y2={py}
+                                  stroke="#9333EA"
+                                  strokeWidth={isSel ? 0.08 : 0.05}
+                                  strokeDasharray="0.14 0.1"
+                                  pointerEvents="none"
+                                />
+                                <circle
+                                  cx={px}
+                                  cy={py}
+                                  r="0.26"
+                                  fill="#F3E8FF"
+                                  stroke="#9333EA"
+                                  strokeWidth="0.08"
+                                  style={{ cursor: 'pointer' }}
+                                  onPointerDown={(e) => startDrag(e, 'ptzAngle', cam.id)}
+                                />
+                              </>
+                            )}
                             {isSel && (
                               <circle
                                 cx={cam.x}
@@ -841,7 +908,7 @@ export default function CctvInternetTab({ isWide = false }) {
                 <div className="px-3.5 py-2 border-t border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2 text-[10px] text-stone-600 dark:text-stone-400">
                   <div className="flex items-center gap-2.5 flex-wrap">
                     <span className="flex items-center gap-1">
-                      <span className="w-2.5 h-2.5 rounded-full bg-[#0284C7] inline-block" /> C520WS (360°)
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#7C3AED] inline-block" /> C545D (2 เลนส์)
                     </span>
                     <span className="flex items-center gap-1">
                       <span className="w-2.5 h-2.5 rounded-full bg-[#0F766E] inline-block" /> C320WS (คงที่)
@@ -979,8 +1046,8 @@ export default function CctvInternetTab({ isWide = false }) {
               }`}
             >
               <div className="flex items-center justify-between font-bold">
-                <span className="text-stone-800 dark:text-stone-100">โควตา H500 บันทึก 24/7: {count247}/4 ตัว</span>
-                <span className="text-[11px] text-stone-500 dark:text-stone-400">Motion: {countMotion} ตัว</span>
+                <span className="text-stone-800 dark:text-stone-100">โควตา H500 บันทึก 24/7: {count247}/4 ช่อง</span>
+                <span className="text-[11px] text-stone-500 dark:text-stone-400">Motion: {countMotion} ช่อง</span>
               </div>
               {count247 > 4 && (
                 <p className="mt-1.5 text-[11px] text-rose-700 dark:text-rose-300 font-semibold flex items-start gap-1">
@@ -1019,6 +1086,11 @@ export default function CctvInternetTab({ isWide = false }) {
                     <p className="text-[10px] text-stone-500 dark:text-stone-400">
                       {selectedSpec.label} • {selectedSpec.desc}
                     </p>
+                    {selectedCam.mountHeight && (
+                      <p className="text-[10px] font-bold text-amber-700 dark:text-amber-400 mt-0.5">
+                        📏 ความสูงติดตั้งแนะนำ: {selectedCam.mountHeight}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <button
@@ -1070,7 +1142,7 @@ export default function CctvInternetTab({ isWide = false }) {
               )}
 
               {/* Model Picker */}
-              <div className="grid grid-cols-3 gap-1.5 text-xs">
+              <div className="grid grid-cols-4 gap-1.5 text-xs">
                 {Object.entries(MODEL_SPECS).map(([key, sp]) => (
                   <button
                     key={key}
@@ -1078,7 +1150,9 @@ export default function CctvInternetTab({ isWide = false }) {
                     onClick={() =>
                       updateSelectedCam({
                         model: key,
-                        panSweep: sp.canPan ? selectedCam.panSweep : false
+                        panSweep: sp.canPan ? selectedCam.panSweep : false,
+                        ptzAngle: key === 'C545D' ? (selectedCam.ptzAngle ?? 320) : selectedCam.ptzAngle,
+                        basePtzAngle: key === 'C545D' ? (selectedCam.basePtzAngle ?? 320) : selectedCam.basePtzAngle
                       })
                     }
                     className={`py-1.5 px-1 rounded-xl border text-center transition-all ${
@@ -1087,8 +1161,10 @@ export default function CctvInternetTab({ isWide = false }) {
                         : 'bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700'
                     }`}
                   >
-                    <div className="text-[11px] font-bold">{sp.short}</div>
-                    <div className="text-[9px] opacity-80">{sp.canPan ? 'หมุน 360°' : 'มุมคงที่'}</div>
+                    <div className="text-[10.5px] font-bold">{sp.short}</div>
+                    <div className="text-[8.5px] opacity-80">
+                      {key === 'C545D' ? '2 เลนส์' : sp.canPan ? 'หมุน 360°' : 'มุมคงที่'}
+                    </div>
                   </button>
                 ))}
               </div>
@@ -1142,7 +1218,9 @@ export default function CctvInternetTab({ isWide = false }) {
               <div className="space-y-2 text-xs" data-no-tab-swipe="true">
                 <div>
                   <div className="flex justify-between mb-1">
-                    <span className="text-stone-600 dark:text-stone-300 font-medium">องศาทิศทางกล้อง (Pan)</span>
+                    <span className="text-stone-600 dark:text-stone-300 font-medium">
+                      {selectedCam.model === 'C545D' ? 'องศาเลนส์บน Wide 165°' : 'องศาทิศทางกล้อง (Pan)'}
+                    </span>
                     <span className="font-mono font-bold text-[#8B6F4E] dark:text-amber-400">
                       {Math.round(selectedCam.angle)}°
                     </span>
@@ -1160,6 +1238,29 @@ export default function CctvInternetTab({ isWide = false }) {
                     className="w-full accent-[#8B6F4E]"
                   />
                 </div>
+
+                {selectedCam.model === 'C545D' && (
+                  <div>
+                    <div className="flex justify-between mb-1">
+                      <span className="text-purple-700 dark:text-purple-300 font-medium">องศาเลนส์ล่าง PTZ (360°)</span>
+                      <span className="font-mono font-bold text-purple-700 dark:text-purple-300">
+                        {Math.round(selectedCam.ptzAngle ?? 320)}°
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="360"
+                      step="1"
+                      value={Math.round(selectedCam.ptzAngle ?? 320)}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        updateSelectedCam({ ptzAngle: val, basePtzAngle: val });
+                      }}
+                      className="w-full accent-purple-600"
+                    />
+                  </div>
+                )}
 
                 <div>
                   <div className="flex justify-between mb-1">

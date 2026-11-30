@@ -65,10 +65,10 @@ export default function ElectricalSystemTab() {
             <div className="flex items-baseline gap-1.5">
               <span className="text-sm font-bold text-stone-500 line-through">27 ชุด</span>
               <ArrowRight className="w-3 h-3 text-amber-600" />
-              <span className="text-lg font-black text-stone-900 dark:text-white">35 ชุด</span>
+              <span className="text-lg font-black text-stone-900 dark:text-white">34 ชุด</span>
             </div>
             <p className="text-[10px] text-stone-600 dark:text-stone-400">
-              เดิม: ในบ้าน 21 + WP 6 • ใหม่: เพิ่มปลั๊กกล้อง 6 + ครัว/ทำงาน (ตัดห้องเก็บของ 2)
+              เดิม: ในบ้าน 21 + WP 6 • ใหม่: เพิ่มปลั๊กกล้อง 5 (C1,C2,C545D,C5,C6) + ครัว/ทำงาน
             </p>
           </div>
 
@@ -354,7 +354,7 @@ export default function ElectricalSystemTab() {
                     <span className="w-2.5 h-2.5 rounded-xs bg-[#059669] inline-block" /> ปลั๊กกันน้ำ (WP)
                   </span>
                   <span className="flex items-center gap-1">
-                    <span className="w-2.5 h-2.5 rounded-xs bg-[#7C3AED] inline-block" /> ปลั๊กกล้อง CCTV (6 จุด)
+                    <span className="w-2.5 h-2.5 rounded-xs bg-[#7C3AED] inline-block" /> ปลั๊กกล้อง CCTV (5 จุด)
                   </span>
                   <span className="flex items-center gap-1">
                     <span className="w-2.5 h-2.5 rounded-full bg-[#0284C7] inline-block" /> สวิตช์ไฟ (S/S2)
@@ -524,7 +524,7 @@ export default function ElectricalSystemTab() {
                       รวมสุทธิทั้งบ้าน (เดิม ➔ ใหม่)
                     </th>
                     <td className="p-3">
-                      <div>เดิม 27 ชุด ➔ ใหม่ 35 ชุด</div>
+                      <div>เดิม 27 ชุด ➔ ใหม่ 34 ชุด</div>
                       <div className="text-[10px] font-normal text-amber-800 dark:text-amber-300 mt-0.5">
                         {COMPARISON_GRAND_SUMMARY.outlets.diffText}
                       </div>

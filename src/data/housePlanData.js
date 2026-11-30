@@ -2,9 +2,10 @@
 // Land Plot: 26.22m x 14.45m (West 14.52m) | House: 14.00m x 10.20m | East Garden: 10.03m x 14.45m
 
 export const MODEL_SPECS = {
-  C520WS: { label: 'Tapo C520WS', short: 'C520WS', fov: 104, color: '#0284C7', desc: '4MP 2K Pan/Tilt 360°', zone: 'exterior', canPan: true },
-  C320WS: { label: 'Tapo C320WS', short: 'C320WS', fov: 96, color: '#0F766E', desc: '4MP 2K Fixed Outdoor', zone: 'exterior', canPan: false },
-  C230: { label: 'Tapo C230', short: 'C230', fov: 108, color: '#D97706', desc: '3K 5MP Indoor 360°', zone: 'interior', canPan: true }
+  C520WS: { label: 'Tapo C520WS', short: 'C520WS', fov: 104, color: '#0284C7', desc: '4MP 2K Pan/Tilt 360°', zone: 'exterior', canPan: true, h500Channels: 1 },
+  C320WS: { label: 'Tapo C320WS', short: 'C320WS', fov: 96, color: '#0F766E', desc: '4MP 2K Fixed Outdoor', zone: 'exterior', canPan: false, h500Channels: 1 },
+  C545D: { label: 'Tapo C545D', short: 'C545D', fov: 165, ptzFov: 96, color: '#7C3AED', desc: 'Dual 2K 3MP (Wide 165° + PTZ 360°)', zone: 'exterior', canPan: true, h500Channels: 2 },
+  C230: { label: 'Tapo C230', short: 'C230', fov: 108, color: '#D97706', desc: '3K 5MP Indoor 360°', zone: 'interior', canPan: true, h500Channels: 1 }
 };
 
 // Core Hub Location in Home Office (Tapo H500 + Samsung 870 EVO 2TB + CyberPower BU800E UPS)
@@ -12,18 +13,79 @@ export const HUB_CORE_POS = { x: 2.65, y: 3.85 };
 
 // ISP Main Wi-Fi 6 Router (Home Office) + 1x Mesh Wi-Fi 6 Satellite Node (Master Bedroom TV Wall H=1.20m)
 export const RECOMMENDED_MESH = [
-  { id: 'R1', name: 'ISP Router หลัก (ห้องทำงาน)', short: 'Router หลัก', x: 3.55, y: 4.15, role: 'main', color: '#4F46E5' },
+  { id: 'R1', name: 'ISP Router หลัก (ห้องทำงาน H=0.75-1.20ม.)', short: 'Router หลัก', x: 3.55, y: 4.15, role: 'main', color: '#4F46E5' },
   { id: 'M1', name: 'Mesh 1 ตัวลูก (ห้องนอนใหญ่ H=1.20ม.)', short: 'Mesh ห้องนอน', x: 12.15, y: 8.15, role: 'satellite', color: '#7C3AED' }
 ];
 
-// Recommended 6 Tapo Wi-Fi Cameras
+// Recommended Tapo Wi-Fi Cameras (5 Devices = 6 Streams, C3-4 uses Dual-Lens C545D)
 export const RECOMMENDED_CAMERAS = [
-  { id: 'C1', name: 'C1: หน้าบ้าน / ประตูรั้ว', model: 'C520WS', x: 16.25, y: 1.45, angle: 245, baseAngle: 245, range: 14.5, recMode: '24/7', panSweep: false },
-  { id: 'C2', name: 'C2: โรงจอดรถ + เฉลียง', model: 'C320WS', x: 15.65, y: 7.35, angle: 230, baseAngle: 230, range: 11.5, recMode: '24/7', panSweep: false },
-  { id: 'C3', name: 'C3: สวน 10 ม. (ตะวันออก)', model: 'C520WS', x: 16.35, y: 12.45, angle: 318, baseAngle: 318, range: 16.5, recMode: '24/7', panSweep: false },
-  { id: 'C4', name: 'C4: หลังบ้าน / ถังน้ำ-ปั๊ม', model: 'C320WS', x: 16.20, y: 12.65, angle: 176, baseAngle: 176, range: 16.5, recMode: '24/7', panSweep: false },
-  { id: 'C5', name: 'C5: ทางเดินข้างบ้าน (ตะวันตก)', model: 'C320WS', x: 1.65, y: 2.95, angle: 92, baseAngle: 92, range: 13.5, recMode: 'motion', panSweep: false },
-  { id: 'C6', name: 'C6: โถงกลางภายในบ้าน', model: 'C230', x: 9.60, y: 9.75, angle: 245, baseAngle: 245, range: 9.5, recMode: 'motion', panSweep: false }
+  {
+    id: 'C1',
+    name: 'C1: โรงจอดรถ & ประตูรั้ว',
+    model: 'C320WS',
+    x: 16.00,
+    y: 7.30,
+    angle: 234,
+    baseAngle: 234,
+    range: 14.5,
+    recMode: '24/7',
+    panSweep: false,
+    mountHeight: '2.60–2.75 ม. (ใต้ฝ้าโรงรถ)'
+  },
+  {
+    id: 'C2',
+    name: 'C2: เฉลียง & ลานหน้าบ้าน',
+    model: 'C320WS',
+    x: 10.00,
+    y: 3.00,
+    angle: 225,
+    baseAngle: 225,
+    range: 11.5,
+    recMode: '24/7',
+    panSweep: false,
+    mountHeight: '2.60–2.70 ม. (ใต้ฝ้าเฉลียง)'
+  },
+  {
+    id: 'C3-4',
+    name: 'C3-4: สวน 10 ม. + หลังบ้าน (Dual-Lens)',
+    model: 'C545D',
+    x: 16.25,
+    y: 12.50,
+    angle: 102,
+    baseAngle: 102,
+    ptzAngle: 320,
+    basePtzAngle: 320,
+    range: 16.5,
+    recMode: '24/7',
+    panSweep: false,
+    mountHeight: '2.70–3.00 ม. (ยื่นออกมุมเสานอกสุด)'
+  },
+  {
+    id: 'C5',
+    name: 'C5: ทางเดินข้างบ้าน (ตะวันตก)',
+    model: 'C320WS',
+    x: 1.65,
+    y: 2.95,
+    angle: 88,
+    baseAngle: 88,
+    range: 13.5,
+    recMode: 'motion',
+    panSweep: false,
+    mountHeight: '2.60–2.80 ม. (ผนัง/ใต้ชายคา)'
+  },
+  {
+    id: 'C6',
+    name: 'C6: โถงกลางภายในบ้าน',
+    model: 'C230',
+    x: 6.35,
+    y: 6.65,
+    angle: 20,
+    baseAngle: 20,
+    range: 9.5,
+    recMode: 'motion',
+    panSweep: false,
+    mountHeight: '3.00 ม. (ติดฝ้ากลับหัว) / 2.50 ม.'
+  }
 ];
 
 // Solid Red Brick Walls & Solid Doors (Blocks Camera Line-of-Sight + Attenuates Wi-Fi ~8.5 dB/wall)
@@ -212,13 +274,13 @@ export const NEW_PLAN_ROOMS = [
 ];
 
 export const CCTV_EQUIPMENT_LIST = [
-  { item: 'TP-Link Tapo C520WS (2K 4MP หมุน 360°)', qty: '2 ตัว', color: 'text-sky-700 dark:text-sky-400', role: 'C1 หน้าบ้าน/ประตูรั้ว (24/7) และ C3 สวนตะวันออก 10 ม. (24/7)' },
-  { item: 'TP-Link Tapo C320WS (2K 4MP มุมคงที่)', qty: '3 ตัว', color: 'text-teal-700 dark:text-teal-400', role: 'C2 โรงรถ+เฉลียง (24/7), C4 หลังบ้าน/ปั๊มน้ำ (24/7), C5 ข้างบ้านตะวันตก (Motion)' },
-  { item: 'TP-Link Tapo C230 (3K 5MP ในบ้าน 360°)', qty: '1 ตัว', color: 'text-amber-700 dark:text-amber-400', role: 'C6 บนฝ้าโถงรับแขก-ทานอาหาร คุมประตูหน้า+กระจกห้องทำงาน+ครัว (Motion)' },
-  { item: 'ISP Wi-Fi 6 Router + Mesh Wi-Fi 6 (1 ตัว)', qty: '1 ชุด', color: 'text-indigo-700 dark:text-indigo-400', role: 'Router หลักในห้องทำงาน + ตัวลูก Mesh 1 ตัวในห้องนอนใหญ่ (เสียบสาย LAN ผนัง)' },
+  { item: 'TP-Link Tapo C545D (Dual-Lens 2K 3MP+3MP)', qty: '1 ตัว', color: 'text-purple-700 dark:text-purple-400', role: 'C3-4 มุมห้องน้ำ 1 (สูง 2.7–3.0 ม.) เลนส์บน Wide 165° คุมหลังบ้าน+สวนล่าง + เลนส์ล่าง PTZ คุมสวนเหนือ (นับ 2 ช่องใน H500)' },
+  { item: 'TP-Link Tapo C320WS (2K 4MP มุมคงที่)', qty: '3 ตัว', color: 'text-teal-700 dark:text-teal-400', role: 'C1 โรงรถ+ประตูรั้ว (24/7, สูง 2.6–2.75 ม.), C2 เฉลียง+หน้าบ้าน (24/7, สูง 2.6–2.7 ม.), C5 ข้างบ้านตะวันตก (Motion, สูง 2.6–2.8 ม.)' },
+  { item: 'TP-Link Tapo C230 (3K 5MP ในบ้าน 360°)', qty: '1 ตัว', color: 'text-amber-700 dark:text-amber-400', role: 'C6 บนฝ้าโถงรับแขก (สูง 3.0 ม. กลับหัว) คุมประตูหน้า+กระจกห้องทำงาน+ครัว (Motion)' },
+  { item: 'ISP Wi-Fi 6 Router + Mesh Wi-Fi 6 (1 ตัว)', qty: '1 ชุด', color: 'text-indigo-700 dark:text-indigo-400', role: 'Router หลักในห้องทำงาน + ตัวลูก Mesh 1 ตัวในห้องนอนใหญ่ (เสียบสาย LAN ผนัง H=1.20 ม.)' },
   { item: 'Tapo H500 + Samsung 870 EVO 2TB 2.5" SATA', qty: '1 ชุด', color: 'text-stone-800 dark:text-stone-200', role: 'วางในห้องทำงาน ต่อสาย LAN สั้นเข้า Router หลัก เก็บวิดีโอย้อนหลังครบ ~30 วัน' },
   { item: 'CyberPower BU800E UPS (800VA/480W)', qty: '1 เครื่อง', color: 'text-stone-800 dark:text-stone-200', role: 'วางในห้องทำงาน สำรองไฟให้ ISP Router + Tapo H500 ตอนไฟดับ' },
-  { item: 'กล่องกันน้ำ (Weatherproof Box) 4×4"', qty: '5 ใบ', color: 'text-amber-800 dark:text-amber-300', role: 'ติดใต้ฝ้าชายคาทั้ง 5 จุดนอกบ้าน (C1–C5) ซ่อนอะแดปเตอร์ไฟเลี้ยงกล้องเรียบร้อย' }
+  { item: 'กล่องกันน้ำ (Weatherproof Box) 4×4"', qty: '4 ใบ', color: 'text-amber-800 dark:text-amber-300', role: 'ติดใต้ฝ้าชายคา/โรงรถ/เฉลียงทั้ง 4 จุดนอกบ้าน (C1, C2, C3-4, C5) ซ่อนอะแดปเตอร์ไฟเลี้ยงกล้องเรียบร้อย' }
 ];
 
 export const ISP_PACKAGES = [
@@ -273,13 +335,15 @@ export function raySegmentDistance(ox, oy, dx, dy, seg) {
   return Infinity;
 }
 
-export function computeOccludedFOVPoints(cam) {
+export function computeOccludedFOVPoints(cam, overrideAngle = null, overrideFov = null) {
   const spec = MODEL_SPECS[cam.model] || MODEL_SPECS.C320WS;
-  const halfFov = spec.fov / 2;
+  const targetFov = overrideFov ?? spec.fov;
+  const centerAngle = overrideAngle ?? cam.angle;
+  const halfFov = targetFov / 2;
   const relAngles = [];
   const steps = 64;
   for (let i = 0; i <= steps; i++) {
-    relAngles.push(-halfFov + (spec.fov * i) / steps);
+    relAngles.push(-halfFov + (targetFov * i) / steps);
   }
 
   SOLID_WALLS.forEach((w) => {
@@ -287,7 +351,7 @@ export function computeOccludedFOVPoints(cam) {
       const dist = Math.hypot(wx - cam.x, wy - cam.y);
       if (dist > 0.05 && dist <= cam.range + 0.5) {
         const angDeg = (Math.atan2(wy - cam.y, wx - cam.x) * 180) / Math.PI;
-        const rel = ((angDeg - cam.angle + 540) % 360) - 180;
+        const rel = ((angDeg - centerAngle + 540) % 360) - 180;
         if (rel >= -halfFov && rel <= halfFov) {
           relAngles.push(rel - 0.05, rel, rel + 0.05);
         }
@@ -300,7 +364,7 @@ export function computeOccludedFOVPoints(cam) {
   const pts = [];
   for (let i = 0; i < relAngles.length; i++) {
     const clampedRel = Math.max(-halfFov, Math.min(halfFov, relAngles[i]));
-    const rad = ((cam.angle + clampedRel) * Math.PI) / 180;
+    const rad = ((centerAngle + clampedRel) * Math.PI) / 180;
     const dx = Math.cos(rad);
     const dy = Math.sin(rad);
     let minDist = cam.range;
@@ -318,11 +382,19 @@ export function isPersonDetectedByCam(person, cam) {
   const dy = person.y - cam.y;
   const dist = Math.hypot(dx, dy);
   if (dist > cam.range) return false;
+  if (countWallCrossings(cam.x, cam.y, person.x, person.y, SOLID_WALLS) > 0) return false;
+
   const spec = MODEL_SPECS[cam.model] || MODEL_SPECS.C320WS;
   const targetAngle = normalizeAngle((Math.atan2(dy, dx) * 180) / Math.PI);
-  if (angleDiff(targetAngle, cam.angle) > spec.fov / 2) return false;
-  if (countWallCrossings(cam.x, cam.y, person.x, person.y, SOLID_WALLS) > 0) return false;
-  return true;
+  const inPrimary = angleDiff(targetAngle, cam.angle) <= spec.fov / 2;
+  if (inPrimary) return true;
+
+  // Dual-lens C545D also checks its secondary PTZ lens
+  if (cam.model === 'C545D' && spec.ptzFov) {
+    const ptzAng = cam.ptzAngle ?? 320;
+    if (angleDiff(targetAngle, ptzAng) <= spec.ptzFov / 2) return true;
+  }
+  return false;
 }
 
 export function getDetectingCameras(person, cameras) {

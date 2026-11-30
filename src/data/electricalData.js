@@ -282,12 +282,12 @@ export const ELECTRICAL_COMPARISON_ROWS = [
   },
   {
     id: 'cmp_exterior_cctv',
-    zoneName: 'โรงจอดรถ, เฉลียง & ชายคารอบบ้าน (CCTV C1–C5)',
-    statusBadge: 'เพิ่มปลั๊ก WP ใต้ฝ้ากล้อง 5 จุด + EV',
+    zoneName: 'โรงจอดรถ, เฉลียง & ชายคารอบบ้าน (C1, C2, C3-4 C545D, C5)',
+    statusBadge: 'เพิ่มปลั๊ก WP กล้อง 4 จุด + EV',
     statusColor: 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300',
     oldOutlets: 'โรงรถ WP. 1 ชุด + กล่อง J. 4 จุด',
-    newOutlets: 'โรงรถ/สวน WP. 2 ชุด + ใต้ฝ้ากล้อง WP. 5 ชุด',
-    deltaOutlets: '+6 ชุด WP. กันน้ำ',
+    newOutlets: 'โรงรถ/สวน WP. 2 ชุด + ใต้ฝ้ากล้อง WP. 4 ชุด',
+    deltaOutlets: '+5 ชุด WP. กันน้ำ',
     oldSwitches: '0 ปุ่มข้างนอก (คุมในบ้าน)',
     newSwitches: '0 ปุ่ม (ใช้เบรกเกอร์แยกวงจร CCTV)',
     deltaSwitches: 'เท่าเดิม (+1 เบรกเกอร์ลูกย่อย)',
@@ -295,7 +295,7 @@ export const ELECTRICAL_COMPARISON_ROWS = [
     newLights: '11 ดวง (คงเดิม สลับฝั่งตะวันออก)',
     deltaLights: 'เท่าเดิม (0)',
     actionSummary: [
-      '➕ เพิ่มปลั๊กกันน้ำ 220V (WP) ใต้ฝ้าชายคา H=3.60 ม. พร้อมกล่องกันน้ำเก็บอะแดปเตอร์ 5 จุด สำหรับกล้องไร้สาย C1–C5 (แยกเบรกเกอร์ลูกย่อย CCTV 1 ตัวที่ตู้ MDB)',
+      '➕ เพิ่มปลั๊กกันน้ำ 220V (WP) ใต้ฝ้าชายคา/โรงรถ/เฉลียง พร้อมกล่องเก็บอะแดปเตอร์ 4 จุด สำหรับกล้อง C1, C2, C3-4 (Tapo C545D) และ C5 (แยกเบรกเกอร์ลูกย่อย CCTV 1 ตัวที่ตู้ MDB)',
       '➕ เพิ่มปลั๊กกันน้ำ WP. ฝั่งเสาโรงรถด้านติดสวน 10 ม. 1 จุด (เสียบเครื่องตัดหญ้า/ฉีดน้ำแรงดันสูง/ไฟสวน)',
       '⚡ เดินท่อและสายเมนรอที่ Junction Box EV ในโรงรถ 1 จุด + สายไฟไปมอเตอร์ประตูรั้วเลื่อนเดี่ยว 6.00 ม. หน้าโรงรถ'
     ]
@@ -324,10 +324,9 @@ export const ELECTRICAL_COMPARISON_ROWS = [
 export const COMPARISON_GRAND_SUMMARY = {
   outlets: {
     oldTotal: 27,
-    newTotal: 34, // ห้องทำงาน 6 + เก็บของ 3 + โถง/อาหาร 6 + ฝ้าC6 1 + นอนใหญ่ 6 + ครัว/หลังบ้าน 4 + โรงรถ/สวน 2 + ใต้ฝ้ากล้องนอกบ้าน 5 + ห้องน้ำ 2 = 35? Let's verify exact sum!
-    // Wait: 6 (office) + 3 (storage) + 6 (living/dining) + 1 (C6 ceiling) + 6 (master) + 4 (kitchen 3 + rear 1) + 2 (garage/garden) + 5 (CCTV eaves C1-C5) + 2 (bath1+bath2) = 35 ชุด!
-    exactNewTotal: 35,
-    diffText: '+8 ชุดสุทธิ (ตัดจุดซ้ำซ้อนในห้องเก็บของ/หัวเตียงเดิม แล้วเพิ่มจุดใช้งานจริง + ปลั๊กกล้อง CCTV 6 จุด)'
+    newTotal: 34,
+    exactNewTotal: 34,
+    diffText: '+7 ชุดสุทธิ (ตัดจุดซ้ำซ้อนในห้องเก็บของ/หัวเตียงเดิม แล้วเพิ่มจุดใช้งานจริง + ปลั๊กกล้อง CCTV 5 จุด)'
   },
   switches: {
     oldTotalButtons: 22,
@@ -364,7 +363,7 @@ export const NEW_ELECTRICAL_PLAN_POINTS = {
     { id: 'EO10', x: 6.25, y: 3.55, label: 'ปลั๊กข้างโซฟาเหนือ', kind: 'indoor', room: 'โถงรับแขก' },
     { id: 'EO11', x: 6.25, y: 7.00, label: 'ปลั๊กข้างโซฟาใต้', kind: 'indoor', room: 'โถงรับแขก' },
     { id: 'EO12', x: 6.25, y: 9.10, label: 'ปลั๊กโต๊ะอาหาร (ชาบู)', kind: 'indoor', room: 'ทานอาหาร' },
-    { id: 'EO13', x: 9.60, y: 9.75, label: 'ปลั๊กฝ้า 220V (กล้อง C6)', kind: 'cctv', room: 'โถงทานอาหาร' },
+    { id: 'EO13', x: 6.35, y: 6.65, label: 'ปลั๊กฝ้า 220V (กล้อง C6)', kind: 'cctv', room: 'โถงรับแขก' },
     // Kitchen & Rear (4)
     { id: 'EO14', x: 6.35, y: 10.55, label: 'WP. (ตู้เย็น)', kind: 'wp', room: 'ห้องครัว' },
     { id: 'EO15', x: 6.35, y: 11.45, label: 'WP. 1.2ม. (ไมโครเวฟ/หม้อหุงข้าว)', kind: 'wp', room: 'ห้องครัว' },
@@ -379,14 +378,13 @@ export const NEW_ELECTRICAL_PLAN_POINTS = {
     // Bathrooms (2)
     { id: 'EO23', x: 4.55, y: 7.50, label: 'WP. 1.2ม. (อ่างน้ำ 2)', kind: 'wp', room: 'ห้องน้ำ 2' },
     { id: 'EO24', x: 15.75, y: 9.65, label: 'WP. 1.2ม. (อ่างน้ำ 1)', kind: 'wp', room: 'ห้องน้ำ 1' },
-    // Garage & Exterior CCTV Eaves (2 + 5)
+    // Garage & Exterior CCTV Eaves (2 + 4)
     { id: 'EO25', x: 10.25, y: 5.40, label: 'WP. 1.2ม. (ในโรงรถ)', kind: 'wp', room: 'โรงจอดรถ' },
     { id: 'EO26', x: 15.85, y: 7.45, label: 'WP. 1.2ม. (ฝั่งสวน 10ม.)', kind: 'wp', room: 'โรงจอดรถ/สวน' },
-    { id: 'EO27', x: 16.25, y: 1.45, label: 'WP 3.6ม. (กล้อง C1)', kind: 'cctv', room: 'ชายคาหน้าบ้าน' },
-    { id: 'EO28', x: 15.65, y: 7.10, label: 'WP 3.6ม. (กล้อง C2)', kind: 'cctv', room: 'ชายคาโรงรถ' },
-    { id: 'EO29', x: 16.35, y: 12.15, label: 'WP 3.6ม. (กล้อง C3)', kind: 'cctv', room: 'ชายคาสวน' },
-    { id: 'EO30', x: 15.85, y: 12.55, label: 'WP 3.6ม. (กล้อง C4)', kind: 'cctv', room: 'ชายคาหลังบ้าน' },
-    { id: 'EO31', x: 1.65, y: 2.95, label: 'WP 3.6ม. (กล้อง C5)', kind: 'cctv', room: 'ชายคาตะวันตก' }
+    { id: 'EO27', x: 16.00, y: 7.10, label: 'WP 2.7ม. (กล้อง C1)', kind: 'cctv', room: 'ฝ้าโรงรถ' },
+    { id: 'EO28', x: 10.00, y: 2.85, label: 'WP 2.7ม. (กล้อง C2)', kind: 'cctv', room: 'ฝ้าเฉลียง' },
+    { id: 'EO29', x: 16.25, y: 12.25, label: 'WP 2.8ม. (กล้อง C545D)', kind: 'cctv', room: 'ชายคามุมห้องน้ำ 1' },
+    { id: 'EO30', x: 1.65, y: 2.95, label: 'WP 2.7ม. (กล้อง C5)', kind: 'cctv', room: 'ชายคาตะวันตก' }
   ],
 
   // 2. สวิตช์ไฟ (S / S2) บนผังบ้านใหม่
