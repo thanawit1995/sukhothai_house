@@ -81,6 +81,14 @@ export default function App() {
     directionLocked: null
   });
 
+  useEffect(() => {
+    try {
+      window.screen?.orientation?.unlock?.();
+    } catch {
+      // Ignore if browser/OS does not support unlocking screen orientation
+    }
+  }, []);
+
   // Background Automatic & Realtime Cloud Sync between devices
   useEffect(() => {
     const handleSyncData = (serverData) => {
@@ -271,7 +279,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-slate-50/70 dark:bg-stone-950 text-stone-800 dark:text-stone-100 flex flex-col font-sans antialiased selection:bg-amber-200 overflow-x-hidden transition-colors duration-200">
+    <div className="min-h-[100dvh] bg-slate-50/70 dark:bg-stone-950 text-stone-800 dark:text-stone-100 flex flex-col font-sans antialiased selection:bg-amber-200 overflow-x-clip transition-colors duration-200">
       <Header
         currentUser={currentUser}
         onSwitchUser={handleSwitchUser}
@@ -463,7 +471,7 @@ export default function App() {
         /* ================= MOBILE SWIPEABLE CAROUSEL ================= */
         <>
           <main
-            className="flex-1 w-full max-w-md sm:max-w-2xl md:max-w-3xl mx-auto overflow-hidden relative select-none pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]"
+            className="flex-1 w-full max-w-md sm:max-w-2xl md:max-w-3xl mx-auto overflow-x-clip relative select-none pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]"
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}

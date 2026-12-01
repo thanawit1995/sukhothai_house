@@ -193,12 +193,20 @@ export default function HouseBlueprintPage({
   const [activeItem, setActiveItem] = useState(null);
   const [viewingImage, setViewingImage] = useState(null);
 
+  const tabListRef = useRef(null);
   const tabRefs = useRef({});
+  const isFirstTabRender = useRef(true);
 
   useEffect(() => {
+    if (isFirstTabRender.current) {
+      isFirstTabRender.current = false;
+      return;
+    }
+    const container = tabListRef.current;
     const activeBtn = tabRefs.current[subTab];
-    if (activeBtn?.scrollIntoView) {
-      activeBtn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (container && activeBtn) {
+      const targetLeft = activeBtn.offsetLeft - container.clientWidth / 2 + activeBtn.clientWidth / 2;
+      container.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
     }
   }, [subTab]);
 
@@ -232,6 +240,7 @@ export default function HouseBlueprintPage({
     >
       {/* Accessible Single-Row Scrollable Tab Bar */}
       <div
+        ref={tabListRef}
         role="tablist"
         aria-label="โหมดผังบ้านและงานระบบ"
         className="flex items-center gap-1 overflow-x-auto no-scrollbar p-1.5 bg-amber-100/70 dark:bg-stone-900 rounded-2xl border border-amber-200/60 dark:border-stone-800 shadow-xs"
