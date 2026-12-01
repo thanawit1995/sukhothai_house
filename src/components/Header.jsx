@@ -1,7 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Bell, RefreshCw, Check, ChevronRight, Monitor, Smartphone, Sun, Moon, Cloud, CloudOff, AlertCircle } from 'lucide-react';
-import OneDriveButton from './OneDriveButton';
-import CanvaButton from './CanvaButton';
 
 export default function Header({ 
   currentUser, 
@@ -68,14 +66,6 @@ export default function Header({
           {/* Action Controls Toolbar */}
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             
-            {/* Desktop Mode only: show OneDrive and Canva in Row 1 */}
-            {viewMode === 'desktop' && (
-              <>
-                <OneDriveButton variant="header" />
-                <CanvaButton variant="header" />
-              </>
-            )}
-
             {/* Day / Night Mode Toggle Button (Req 2) */}
             <button
               onClick={onToggleTheme}
@@ -249,14 +239,6 @@ export default function Header({
         </div>
 
       </div>
-
-      {/* Row 2: External App Hub (OneDrive & Canva) - Strictly 1 column width */}
-      {viewMode === 'mobile' && (
-        <div className="grid grid-cols-2 gap-2 pt-1.5 mt-1.5 border-t border-amber-100/60 dark:border-stone-800/60 w-full animate-fade-in">
-          <OneDriveButton variant="bar" />
-          <CanvaButton variant="bar" />
-        </div>
-      )}
 
     </div>
   </header>
