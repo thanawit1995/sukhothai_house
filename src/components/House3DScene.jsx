@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import {
   SOLID_WALLS,
   GLASS_DOORS,
@@ -252,6 +253,7 @@ export default function House3DScene({
   const sceneRef = useRef(null);
   const camera3DRef = useRef(null);
   const rendererRef = useRef(null);
+  const controlsRef = useRef(null);
   const roofRef = useRef(null);
   const roofMatRef = useRef(null);
   const wallsGroupRef = useRef(null);
@@ -260,42 +262,16 @@ export default function House3DScene({
 
   const [localShowRoof, setLocalShowRoof] = useState(showRoof);
   const [showWalls, setShowWalls] = useState(true);
+  const [dragMode, setDragMode] = useState('orbit'); // 'orbit' | 'pan'
 
   useEffect(() => {
     setLocalShowRoof(showRoof);
   }, [showRoof]);
 
-  const orbitRef = useRef({
-    isDragging: false,
-    button: 0,
-    prevX: 0,
-    prevY: 0,
-    pinchDist: 0,
-    pointers: new Map(),
-    radius: 24.5,
-    theta: 0.52,
-    phi: 0.92,
-    target: new THREE.Vector3(11.2, 0.9, 6.8)
-  });
-
   const povRef = useRef(povMode);
   useEffect(() => {
     povRef.current = povMode;
   }, [povMode]);
-
-  const updateOrbitCamera = () => {
-    const cam3D = camera3DRef.current;
-    if (!cam3D || povRef.current) return;
-    const { radius, theta, phi, target } = orbitRef.current;
-    cam3D.fov = 44;
-    cam3D.updateProjectionMatrix();
-    cam3D.position.set(
-      target.x + radius * Math.sin(phi) * Math.sin(theta),
-      target.y + radius * Math.cos(phi),
-      target.z + radius * Math.sin(phi) * Math.cos(theta)
-    );
-    cam3D.lookAt(target);
-  };
 
   useEffect(() => {
     const container = containerRef.current;
@@ -1023,76 +999,34 @@ export default function House3DScene({
     scene.add(dynGroup);
     dynamicGroupRef.current = dynGroup;
 
-    updateOrbitCamera();
-
-    // Pointer, Wheel & 2-Finger Mobile Pinch-Zoom Controls
+    // Initial Camera & OrbitControls (Smooth Rotate + Ground-Plane Pan + Deep Zoom)
     const dom = renderer.domElement;
     dom.style.touchAction = 'none';
 
-    const onContextMenu = (e) => e.preventDefault();
-    const onPointerDown = (e) => {
-      if (povRef.current) return;
-      orbitRef.current.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (orbitRef.current.pointers.size === 1) {
-        orbitRef.current.isDragging = true;
-        orbitRef.current.button = e.button || 0;
-        orbitRef.current.prevX = e.clientX;
-        orbitRef.current.prevY = e.clientY;
-      } else if (orbitRef.current.pointers.size === 2) {
-        const pts = Array.from(orbitRef.current.pointers.values());
-        orbitRef.current.pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      }
-      dom.setPointerCapture?.(e.pointerId);
-    };
-    const onPointerMove = (e) => {
-      if (povRef.current) return;
-      if (orbitRef.current.pointers.has(e.pointerId)) {
-        orbitRef.current.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      }
-      if (orbitRef.current.pointers.size === 2) {
-        const pts = Array.from(orbitRef.current.pointers.values());
-        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-        if (orbitRef.current.pinchDist > 0) {
-          const delta = orbitRef.current.pinchDist - dist;
-          orbitRef.current.radius = Math.max(7, Math.min(48, orbitRef.current.radius + delta * 0.055));
-          updateOrbitCamera();
-        }
-        orbitRef.current.pinchDist = dist;
-        return;
-      }
-      if (!orbitRef.current.isDragging) return;
-      const dx = e.clientX - orbitRef.current.prevX;
-      const dy = e.clientY - orbitRef.current.prevY;
-      orbitRef.current.prevX = e.clientX;
-      orbitRef.current.prevY = e.clientY;
-      if (orbitRef.current.button === 2) {
-        orbitRef.current.target.x -= dx * 0.025;
-        orbitRef.current.target.z -= dy * 0.025;
-      } else {
-        orbitRef.current.theta -= dx * 0.008;
-        orbitRef.current.phi = Math.max(0.18, Math.min(1.48, orbitRef.current.phi - dy * 0.008));
-      }
-      updateOrbitCamera();
-    };
-    const onPointerUp = (e) => {
-      orbitRef.current.pointers.delete(e.pointerId);
-      if (orbitRef.current.pointers.size < 2) orbitRef.current.pinchDist = 0;
-      if (orbitRef.current.pointers.size === 0) orbitRef.current.isDragging = false;
-      dom.releasePointerCapture?.(e.pointerId);
-    };
-    const onWheel = (e) => {
-      if (povRef.current) return;
-      e.preventDefault();
-      orbitRef.current.radius = Math.max(7, Math.min(48, orbitRef.current.radius + e.deltaY * 0.016));
-      updateOrbitCamera();
-    };
+    cam3D.position.set(21.5, 13.5, -10.5);
+    const controls = new OrbitControls(cam3D, dom);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.screenSpacePanning = false;
+    controls.enablePan = true;
+    controls.panSpeed = 1.15;
+    controls.rotateSpeed = 0.85;
+    controls.zoomSpeed = 1.1;
+    controls.minDistance = 2.5;
+    controls.maxDistance = 52;
+    controls.maxPolarAngle = Math.PI / 2 - 0.03;
+    controls.target.set(10.5, 0.9, 6.8);
+    controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+    controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+    controls.update();
+    controlsRef.current = controls;
 
-    dom.addEventListener('contextmenu', onContextMenu);
-    dom.addEventListener('pointerdown', onPointerDown);
-    dom.addEventListener('pointermove', onPointerMove);
-    dom.addEventListener('pointerup', onPointerUp);
-    dom.addEventListener('pointercancel', onPointerUp);
-    dom.addEventListener('wheel', onWheel, { passive: false });
+    const onControlsChange = () => {
+      controls.target.x = THREE.MathUtils.clamp(controls.target.x, -6, 32);
+      controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0, 8);
+      controls.target.z = THREE.MathUtils.clamp(controls.target.z, -10, 24);
+    };
+    controls.addEventListener('change', onControlsChange);
 
     const resizeObserver = new ResizeObserver(() => {
       if (!container || !rendererRef.current || !camera3DRef.current) return;
@@ -1108,6 +1042,9 @@ export default function House3DScene({
 
     const renderLoop = () => {
       rafRef.current = requestAnimationFrame(renderLoop);
+      if (!povRef.current && controlsRef.current) {
+        controlsRef.current.update();
+      }
       if (rendererRef.current && sceneRef.current && camera3DRef.current) {
         rendererRef.current.render(sceneRef.current, camera3DRef.current);
       }
@@ -1117,12 +1054,9 @@ export default function House3DScene({
     return () => {
       cancelAnimationFrame(rafRef.current);
       resizeObserver.disconnect();
-      dom.removeEventListener('contextmenu', onContextMenu);
-      dom.removeEventListener('pointerdown', onPointerDown);
-      dom.removeEventListener('pointermove', onPointerMove);
-      dom.removeEventListener('pointerup', onPointerUp);
-      dom.removeEventListener('pointercancel', onPointerUp);
-      dom.removeEventListener('wheel', onWheel);
+      controls.removeEventListener('change', onControlsChange);
+      controls.dispose();
+      controlsRef.current = null;
       envTex.dispose();
       pmremGenerator.dispose();
       woodTex.dispose();
@@ -1136,6 +1070,20 @@ export default function House3DScene({
       sceneRef.current = null;
     };
   }, []);
+
+  // Sync OrbitControls Drag Mode (Rotate vs Pan) & POV Mode
+  useEffect(() => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+    controls.enabled = !povMode;
+    if (dragMode === 'pan') {
+      controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+      controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+    } else {
+      controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+      controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+    }
+  }, [dragMode, povMode]);
 
   // Sync Dynamic Props (Roof, Walls, Mesh, Conduits, Cameras, FOV, People, POV)
   useEffect(() => {
@@ -1292,8 +1240,10 @@ export default function House3DScene({
       cam3D.updateProjectionMatrix();
       cam3D.position.set(cam.x, mountY, cam.y);
       cam3D.lookAt(cam.x + 10 * Math.cos(rad), 1.1, cam.y + 10 * Math.sin(rad));
-    } else {
-      updateOrbitCamera();
+    } else if (controlsRef.current) {
+      cam3D.fov = 44;
+      cam3D.updateProjectionMatrix();
+      controlsRef.current.update();
     }
   }, [
     cameras,
@@ -1310,28 +1260,51 @@ export default function House3DScene({
     showPeople
   ]);
 
-  const handleZoom = (delta) => {
-    if (povMode) return;
-    orbitRef.current.radius = Math.max(7, Math.min(48, orbitRef.current.radius + delta));
-    updateOrbitCamera();
+  const handleZoom = (scaleFactor) => {
+    const cam3D = camera3DRef.current;
+    const controls = controlsRef.current;
+    if (povMode || !cam3D || !controls) return;
+    const offset = cam3D.position.clone().sub(controls.target);
+    const nextDist = THREE.MathUtils.clamp(offset.length() * scaleFactor, 2.5, 52);
+    offset.setLength(nextDist);
+    cam3D.position.copy(controls.target).add(offset);
+    controls.update();
   };
 
   const handleResetOrbit = () => {
-    orbitRef.current.radius = 24.5;
-    orbitRef.current.theta = 0.52;
-    orbitRef.current.phi = 0.92;
-    orbitRef.current.target.set(11.2, 0.9, 6.8);
-    updateOrbitCamera();
+    const cam3D = camera3DRef.current;
+    const controls = controlsRef.current;
+    if (!cam3D || !controls) return;
+    controls.target.set(10.5, 0.9, 6.8);
+    cam3D.position.set(21.5, 13.5, -10.5);
+    setDragMode('orbit');
+    controls.update();
   };
 
   return (
     <div className="relative w-full" data-no-tab-swipe="true">
       <div
         ref={containerRef}
-        className={`w-full ${heightClass} rounded-2xl overflow-hidden cursor-grab active:cursor-grabbing bg-[#DCEBF7]`}
+        className={`w-full ${heightClass} rounded-2xl overflow-hidden bg-[#DCEBF7] ${
+          dragMode === 'pan' ? 'cursor-move' : 'cursor-grab active:cursor-grabbing'
+        }`}
       />
       {!povMode && (
         <div className="absolute bottom-2.5 right-2.5 left-2.5 sm:left-auto flex flex-wrap items-center justify-end gap-1 bg-stone-900/75 text-white px-2 py-1.5 rounded-xl backdrop-blur-xs text-[11px] font-bold">
+          <button
+            type="button"
+            onClick={() => setDragMode((prev) => (prev === 'orbit' ? 'pan' : 'orbit'))}
+            className={`px-2 py-0.5 rounded-lg transition-colors ${
+              dragMode === 'pan' ? 'bg-amber-500 text-stone-950' : 'hover:bg-white/20 text-white'
+            }`}
+            title={
+              dragMode === 'orbit'
+                ? 'สลับเป็นโหมดเลื่อนฉากด้วย 1 นิ้ว (หรือคลิกขวา/2 นิ้วเพื่อเลื่อน)'
+                : 'สลับกลับเป็นโหมดหมุนกล้อง'
+            }
+          >
+            {dragMode === 'orbit' ? '🔄 หมุน' : '✋ เลื่อนฉาก'}
+          </button>
           <button
             type="button"
             onClick={() => setLocalShowRoof((prev) => !prev)}
@@ -1355,7 +1328,7 @@ export default function House3DScene({
           <span className="opacity-30 hidden sm:inline">|</span>
           <button
             type="button"
-            onClick={() => handleZoom(-3.5)}
+            onClick={() => handleZoom(0.82)}
             className="px-2 py-0.5 rounded-lg hover:bg-white/20"
             title="ซูมเข้า"
           >
@@ -1363,7 +1336,7 @@ export default function House3DScene({
           </button>
           <button
             type="button"
-            onClick={() => handleZoom(3.5)}
+            onClick={() => handleZoom(1.22)}
             className="px-2 py-0.5 rounded-lg hover:bg-white/20"
             title="ซูมออก"
           >

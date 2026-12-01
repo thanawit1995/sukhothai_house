@@ -443,7 +443,7 @@ export default function HouseBlueprintPage({
               <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-2.5 shadow-xs space-y-2">
                 <div className="flex items-center justify-between px-1.5 text-[11px]">
                   <span className="font-bold text-stone-700 dark:text-stone-200">
-                    🏠 โมเดล 3D Modern Japandi (ลากซ้ายหมุน • ซูมดูสัดส่วนบ้านและสวน)
+                    🏠 โมเดล 3D Modern Japandi (1 นิ้วหมุน • 2 นิ้วเลื่อน/ซูม • หรือกดปุ่ม ✋ เลื่อนฉาก)
                   </span>
                   <span className="text-stone-400">กดปิดหลังคา / ซ่อนผนังได้</span>
                 </div>
