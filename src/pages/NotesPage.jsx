@@ -256,7 +256,7 @@ export default function NotesPage({ notes, onAddNote, onUpdateNote, onDeleteNote
   });
 
   return (
-    <div className="space-y-3.5 pb-24 max-w-md mx-auto px-4 pt-3">
+    <div className="space-y-3.5 pb-24 max-w-md sm:max-w-2xl md:max-w-3xl mx-auto px-4 pt-3">
       
       {/* Top Filter Chips & Action Bar (Req 1: Only "JOB" & "Pealpeal", other filters in 1 button) */}
       <div className="space-y-2">

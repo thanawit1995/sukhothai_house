@@ -1,109 +1,22 @@
 import React, { useState, useRef, useEffect, lazy, Suspense } from 'react';
-import { createPortal } from 'react-dom';
 import {
-  Camera,
-  Plus,
   ZoomIn,
-  RefreshCw,
-  X,
   FileText,
   DoorOpen,
   Compass,
   Layers
 } from 'lucide-react';
 import BottomSheet from '../components/BottomSheet';
-import ConfirmModal from '../components/ConfirmModal';
 import ImageViewerModal from '../components/ImageViewerModal';
 import MirroredHouseSvgBase from '../components/MirroredHouseSvgBase';
 import CctvInternetTab from '../components/CctvInternetTab';
 import ElectricalSystemTab from '../components/ElectricalSystemTab';
 const House3DScene = lazy(() => import('../components/House3DScene'));
-import { StorageService } from '../lib/storage';
 import {
   NEW_PLAN_ROOMS,
   RECOMMENDED_CAMERAS,
   RECOMMENDED_MESH
 } from '../data/housePlanData';
-
-// Updated Default Hotspots matching the Mirrored Modern Japandi Layout
-const DEFAULT_HOTSPOTS = [
-  {
-    id: 'hp_office_west',
-    number: '1',
-    x: 22,
-    y: 58,
-    title: 'ห้องทำงาน (Home Office — ปีกตะวันตก)',
-    subtitle: 'ผนังตะวันตกทึบบิวท์อินชั้นหนังสือ + ประตูกระจก 4 บาน',
-    badge: 'ปรับจากห้องนอน 2',
-    image: './images/project_contemporary_house.png',
-    specs: [
-      { label: 'ขนาดห้อง', value: '4.00 × 3.90 ม. (15.6 ตร.ม.)' },
-      { label: 'ผนังตะวันตก', value: 'ก่อทึบบิวท์อินชั้นหนังสือเต็มผนัง กันแดดบ่าย' },
-      { label: 'ผนังเชื่อมรับแขก', value: 'ประตูกระจกบานเลื่อน 4 บาน (3.10 ม.)' },
-      { label: 'ศูนย์กลางระบบ', value: 'วาง ISP Wi-Fi 6 Router + Tapo H500 + UPS' }
-    ]
-  },
-  {
-    id: 'hp_porch_open',
-    number: '2',
-    x: 48,
-    y: 56,
-    title: 'เฉลียงหน้าบ้านเปิดโล่ง + ประตูไม้ทึบหลัก',
-    subtitle: 'หันหน้าทิศเหนือร่มตลอดวัน เชื่อมโรงจอดรถโปร่งโล่ง',
-    badge: 'โซนต้อนรับ',
-    image: './images/project_contemporary_house.png',
-    specs: [
-      { label: 'ขนาดเฉลียง', value: '4.00 × 1.30 ม. (เปิดโล่งไม่กั้นผนังทึบ)' },
-      { label: 'ประตูทางเข้าหลัก', value: 'ประตูไม้ทึบหลักกว้าง 1.60 ม. ปลอดภัยเป็นส่วนตัว' },
-      { label: 'ระดับพื้นในบ้าน', value: '+0.50 ม. (ฝ้าเพดานสูงโปร่ง 3.00 ม.)' }
-    ]
-  },
-  {
-    id: 'hp_carport_east',
-    number: '3',
-    x: 74,
-    y: 56,
-    title: 'โรงจอดรถ 2 คัน + ประตูเลื่อนเดี่ยว 6.00 ม.',
-    subtitle: 'ปีกตะวันออกติดสวน จอดรถ 2 คันสบาย',
-    badge: 'ปีกตะวันออก',
-    image: './images/perspective_japandi_warm.jpg',
-    specs: [
-      { label: 'ขนาดโรงรถ', value: '6.00 × 5.70 ม. (ค.ส.ล. ขัดหยาบ +0.10 ม.)' },
-      { label: 'ประตูรั้วหน้าบ้าน', value: 'ประตูเลื่อนบานเดี่ยว 6.00 ม. สไลด์เก็บไปทางสวน' },
-      { label: 'งานระบบรองรับ', value: 'จุด EV Charger + ท่อไฟมอเตอร์ประตูรั้ว + กล้อง C1/C2' }
-    ]
-  },
-  {
-    id: 'hp_garden_east',
-    number: '4',
-    x: 88,
-    y: 66,
-    title: 'พื้นที่สวนฝั่งตะวันออก 10.03 × 14.45 ม.',
-    subtitle: 'พื้นที่สีเขียว ~140 ตร.ม. ติดห้องนอนใหญ่',
-    badge: 'วิวสวนยามเช้า',
-    image: './images/cadastral_survey.jpg',
-    specs: [
-      { label: 'ขนาดสวน', value: '10.03 × 14.45 ม. (~140 ตร.ม.)' },
-      { label: 'ทิศทางแสงแดด', value: 'รับแดดเช้าอบอุ่น ช่วงบ่ายร่มเงาตัวบ้านบังแดด' },
-      { label: 'ความปลอดภัย', value: 'กล้อง Tapo C520WS (C3) หมุน 360° คุมทั่วสวน' }
-    ]
-  },
-  {
-    id: 'hp_roof',
-    number: '5',
-    x: 52,
-    y: 24,
-    title: 'หลังคาปั้นหยา SCG ลอนเอลาบานา 25°',
-    subtitle: 'ชายคายื่น 0.85 ม. ระดับท้องชายคา H=3.60 ม.',
-    badge: 'โครงสร้างหลังคา',
-    image: './images/project_contemporary_house.png',
-    specs: [
-      { label: 'ชนิดกระเบื้อง', value: 'SCG ลอนเอลาบานา สีเทาแทนทาลัม' },
-      { label: 'ชายคายื่น', value: '0.85 ม. รอบบ้าน (ติดปลั๊ก WP ซ่อนอะแดปเตอร์กล้อง 5 จุด)' },
-      { label: 'ฉนวนกันความร้อน', value: 'แนะนำปู Stay Cool 75–150 มม. เหนือฝ้า' }
-    ]
-  }
-];
 
 const OFFICIAL_BLUEPRINTS = [
   {
@@ -262,8 +175,9 @@ export default function HouseBlueprintPage({
 }) {
   const isJob = currentUser === 'JOB';
 
-  const [internalSubTab, setInternalSubTab] = useState('newplan'); // 'newplan' | 'cctv' | 'electrical' | 'house3d' | 'blueprints'
-  const subTab = externalSubTab || internalSubTab;
+  const [internalSubTab, setInternalSubTab] = useState('newplan'); // 'newplan' | 'cctv' | 'electrical' | 'blueprints'
+  const rawSubTab = externalSubTab || internalSubTab;
+  const subTab = rawSubTab === 'house3d' ? 'newplan' : rawSubTab;
   const setSubTab = (next) => {
     setInternalSubTab(next);
     if (onExternalSubTabChange) onExternalSubTabChange(next);
@@ -277,21 +191,8 @@ export default function HouseBlueprintPage({
 
   const [bpCategory, setBpCategory] = useState('all');
   const [activeItem, setActiveItem] = useState(null);
-
-  // House Image & Hotspots (Perspective View)
-  const [houseImage, setHouseImage] = useState(() => StorageService.getHouseImage());
-  const [hotspots, setHotspots] = useState(() => StorageService.getHouseHotspots(DEFAULT_HOTSPOTS));
-  const [isPlacingPoint, setIsPlacingPoint] = useState(false);
-  const [pendingCoords, setPendingCoords] = useState(null);
-  const [editingHotspot, setEditingHotspot] = useState(null);
-  const [hotspotTitle, setHotspotTitle] = useState('');
-  const [hotspotSubtitle, setHotspotSubtitle] = useState('');
-  const [hotspotNumber, setHotspotNumber] = useState('');
-  const [hotspotSpecs, setHotspotSpecs] = useState([]);
-  const [hotspotToDelete, setHotspotToDelete] = useState(null);
   const [viewingImage, setViewingImage] = useState(null);
 
-  const imageContainerRef = useRef(null);
   const tabRefs = useRef({});
 
   useEffect(() => {
@@ -300,103 +201,6 @@ export default function HouseBlueprintPage({
       activeBtn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
   }, [subTab]);
-
-  const handleHouseImageUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const result = reader.result;
-        setHouseImage(result);
-        StorageService.saveHouseImage(result);
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const handleResetHouseImage = () => {
-    const defaultImg = './images/project_contemporary_house.png';
-    setHouseImage(defaultImg);
-    StorageService.saveHouseImage(defaultImg);
-  };
-
-  const handleImageClick = (e) => {
-    if (!isPlacingPoint || !imageContainerRef.current) return;
-    const rect = imageContainerRef.current.getBoundingClientRect();
-    const x = Math.round(((e.clientX - rect.left) / rect.width) * 100);
-    const y = Math.round(((e.clientY - rect.top) / rect.height) * 100);
-
-    setPendingCoords({ x, y });
-    setHotspotTitle('');
-    setHotspotSubtitle('');
-    setHotspotNumber(String(hotspots.length + 1));
-    setHotspotSpecs([
-      { label: 'ขนาด', value: '' },
-      { label: 'วัสดุ', value: '' }
-    ]);
-    setEditingHotspot({ isNew: true });
-    setIsPlacingPoint(false);
-  };
-
-  const handleSaveHotspot = (e) => {
-    e.preventDefault();
-    if (!hotspotTitle.trim()) return;
-    const validSpecs = hotspotSpecs.filter((s) => s.label.trim() && s.value.trim());
-
-    let updated;
-    if (editingHotspot?.isNew && pendingCoords) {
-      const newHp = {
-        id: 'hp_' + Date.now(),
-        number: hotspotNumber || String(hotspots.length + 1),
-        x: pendingCoords.x,
-        y: pendingCoords.y,
-        title: hotspotTitle.trim(),
-        subtitle: hotspotSubtitle.trim() || 'จุดกำหนดเอง',
-        badge: 'จุดกำหนดเอง',
-        image: houseImage,
-        specs: validSpecs
-      };
-      updated = [...hotspots, newHp];
-    } else if (editingHotspot) {
-      updated = hotspots.map((hp) =>
-        hp.id === editingHotspot.id
-          ? {
-              ...hp,
-              title: hotspotTitle.trim(),
-              subtitle: hotspotSubtitle.trim(),
-              number: hotspotNumber || hp.number,
-              specs: validSpecs
-            }
-          : hp
-      );
-    }
-
-    if (updated) {
-      setHotspots(updated);
-      StorageService.saveHouseHotspots(updated);
-      if (activeItem?.id === editingHotspot?.id) {
-        setActiveItem(updated.find((h) => h.id === editingHotspot.id));
-      }
-    }
-    setEditingHotspot(null);
-    setPendingCoords(null);
-  };
-
-  const handleOpenEditHotspot = (hp) => {
-    setEditingHotspot(hp);
-    setHotspotTitle(hp.title);
-    setHotspotSubtitle(hp.subtitle || '');
-    setHotspotNumber(hp.number || '');
-    setHotspotSpecs(
-      hp.specs && hp.specs.length > 0
-        ? [...hp.specs]
-        : [
-            { label: 'ขนาด', value: '' },
-            { label: 'วัสดุ', value: '' }
-          ]
-    );
-    setActiveItem(null);
-  };
 
   const openRoomDetailSheet = (room) => {
     setSelectedRoomId(room.id);
@@ -417,14 +221,13 @@ export default function HouseBlueprintPage({
     { id: 'newplan', label: '🏡 ผังบ้านใหม่ (2D/3D)' },
     { id: 'cctv', label: '📹 ระบบ CCTV + Internet' },
     { id: 'electrical', label: '⚡ ระบบไฟฟ้า' },
-    { id: 'house3d', label: '🖼️ รูปบ้าน & ปักหมุด' },
     { id: 'blueprints', label: '📐 แบบขออนุญาตเดิม' }
   ];
 
   return (
     <div
       className={`space-y-4 ${
-        isWide ? 'w-full pb-10' : 'pb-24 max-w-md mx-auto px-3.5 pt-3'
+        isWide ? 'w-full pb-10' : 'pb-24 max-w-md sm:max-w-2xl md:max-w-3xl mx-auto px-3.5 pt-3'
       }`}
     >
       {/* Accessible Single-Row Scrollable Tab Bar */}
@@ -659,35 +462,57 @@ export default function HouseBlueprintPage({
 
           {/* Selected Room Detail Spotlight + All Rooms Grid */}
           {selectedRoom && (
-            <div className="bg-amber-50/80 dark:bg-stone-900 rounded-3xl border border-amber-200 dark:border-stone-800 p-4 shadow-xs space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-stone-950 mr-2">
-                    {selectedRoom.badge}
-                  </span>
-                  <span className="text-[11px] text-stone-500 dark:text-stone-400 font-semibold">
-                    {selectedRoom.zone} • {selectedRoom.dim}
-                  </span>
-                  <h4 className="text-sm font-black text-stone-900 dark:text-stone-100 mt-1">
-                    {selectedRoom.name}
-                  </h4>
+            <div className="bg-amber-50/80 dark:bg-stone-900 rounded-3xl border border-amber-200 dark:border-stone-800 p-4 shadow-xs space-y-3">
+              <div className="flex flex-col sm:flex-row gap-3.5 items-start">
+                {selectedRoom.image && (
+                  <button
+                    type="button"
+                    onClick={() => setViewingImage({ src: selectedRoom.image, alt: selectedRoom.name })}
+                    className="w-full sm:w-44 h-32 sm:h-28 rounded-2xl overflow-hidden border border-amber-200/80 dark:border-stone-700 bg-stone-100 dark:bg-stone-950 shrink-0 relative group cursor-pointer shadow-xs"
+                    title="แตะเพื่อขยายดูรูปห้อง"
+                  >
+                    <img
+                      src={selectedRoom.image}
+                      alt={selectedRoom.name}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                    <span className="absolute bottom-1.5 right-1.5 text-[10px] bg-black/65 text-white px-2 py-0.5 rounded-full flex items-center gap-1 font-bold">
+                      <ZoomIn className="w-3 h-3" /> ขยายดู
+                    </span>
+                  </button>
+                )}
+
+                <div className="flex-1 min-w-0 space-y-2 w-full">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-stone-950 mr-2">
+                        {selectedRoom.badge}
+                      </span>
+                      <span className="text-[11px] text-stone-500 dark:text-stone-400 font-semibold">
+                        {selectedRoom.zone} • {selectedRoom.dim}
+                      </span>
+                      <h4 className="text-sm font-black text-stone-900 dark:text-stone-100 mt-1">
+                        {selectedRoom.name}
+                      </h4>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openRoomDetailSheet(selectedRoom)}
+                      className="px-3 py-1.5 rounded-xl bg-stone-900 dark:bg-amber-500 text-white dark:text-stone-950 text-xs font-bold shadow-xs"
+                    >
+                      เปิดดูรูป & แปะโน้ตห้องนี้ ({notes.filter((n) => n.zoneId === selectedRoom.id).length})
+                    </button>
+                  </div>
+                  <ul className="grid grid-cols-1 md:grid-cols-2 gap-1.5 text-xs text-stone-700 dark:text-stone-300">
+                    {selectedRoom.highlights.map((hl, idx) => (
+                      <li key={idx} className="flex items-start gap-1.5">
+                        <span className="text-amber-600 font-bold">•</span>
+                        <span>{hl}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => openRoomDetailSheet(selectedRoom)}
-                  className="px-3 py-1.5 rounded-xl bg-stone-900 dark:bg-amber-500 text-white dark:text-stone-950 text-xs font-bold shadow-xs"
-                >
-                  เปิดดูรูป & แปะโน้ตห้องนี้ ({notes.filter((n) => n.zoneId === selectedRoom.id).length})
-                </button>
               </div>
-              <ul className="grid grid-cols-1 md:grid-cols-2 gap-1.5 text-xs text-stone-700 dark:text-stone-300">
-                {selectedRoom.highlights.map((hl, idx) => (
-                  <li key={idx} className="flex items-start gap-1.5">
-                    <span className="text-amber-600 font-bold">•</span>
-                    <span>{hl}</span>
-                  </li>
-                ))}
-              </ul>
             </div>
           )}
 
@@ -697,7 +522,7 @@ export default function HouseBlueprintPage({
               <Layers className="w-4 h-4 text-[#8B6F4E]" />
               สรุปโซนห้องตามผังบ้านใหม่ทั้ง 9 โซน (แตะเพื่อเลือกดูหรือจดโน้ต)
             </h4>
-            <div className={`grid gap-2.5 ${isWide ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'}`}>
+            <div className={`grid gap-2.5 ${isWide ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2'}`}>
               {NEW_PLAN_ROOMS.map((room) => {
                 const roomNotesCount = notes.filter((n) => n.zoneId === room.id).length;
                 const active = room.id === selectedRoomId;
@@ -743,125 +568,7 @@ export default function HouseBlueprintPage({
         </div>
       )}
 
-      {/* ================= TAB 4: PERSPECTIVE PHOTO & HOTSPOTS ================= */}
-      {subTab === 'house3d' && (
-        <div
-          role="tabpanel"
-          aria-labelledby="house-mode-tab-house3d"
-          className="space-y-3.5 animate-fade-in"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <label className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-stone-700 dark:text-stone-200 text-xs font-bold shadow-xs cursor-pointer active:scale-95 hover:bg-stone-50 dark:hover:bg-stone-800">
-                <Camera className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                <span>เปลี่ยนรูปบ้าน</span>
-                <input type="file" accept="image/*" onChange={handleHouseImageUpload} className="hidden" />
-              </label>
-
-              {houseImage !== './images/project_contemporary_house.png' && (
-                <button
-                  type="button"
-                  onClick={handleResetHouseImage}
-                  className="p-1.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200"
-                  title="คืนค่ารูปโครงการเดิม"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setIsPlacingPoint(!isPlacingPoint)}
-              className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold text-white shadow-xs active:scale-95 transition-all ${
-                isPlacingPoint ? 'bg-amber-600 ring-2 ring-amber-300' : isJob ? 'bg-sky-600' : 'bg-rose-500'
-              }`}
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{isPlacingPoint ? 'แตะบนภาพเพื่อปัก' : 'เพิ่มจุดบนภาพ'}</span>
-            </button>
-          </div>
-
-          {isPlacingPoint && (
-            <div className="p-2.5 bg-amber-500 text-stone-950 rounded-2xl text-xs font-bold flex items-center justify-between animate-pulse shadow-md">
-              <span>📍 แตะบนภาพตัวบ้านตรงจุดที่ต้องการปักหมุดใหม่</span>
-              <button type="button" onClick={() => setIsPlacingPoint(false)} className="p-1 rounded-full bg-black/10">
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
-
-          <div
-            ref={imageContainerRef}
-            onClick={handleImageClick}
-            className={`relative rounded-3xl overflow-hidden border border-stone-200 shadow-md bg-stone-950 aspect-[16/10] max-h-[520px] select-none ${
-              isPlacingPoint ? 'cursor-crosshair ring-4 ring-amber-400' : ''
-            }`}
-          >
-            <img
-              src={houseImage}
-              alt="Contemporary Japandi House"
-              className="w-full h-full object-cover"
-            />
-
-            {hotspots.map((hp) => (
-              <button
-                key={hp.id}
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (!isPlacingPoint) setActiveItem(hp);
-                }}
-                style={{ left: `${hp.x}%`, top: `${hp.y}%` }}
-                className="absolute -translate-x-1/2 -translate-y-1/2 group focus:outline-none z-10"
-                aria-label={hp.title}
-              >
-                <span className="relative flex h-8 w-8 items-center justify-center">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-60" />
-                  <span className="relative inline-flex items-center justify-center rounded-full h-6 w-6 bg-amber-500 text-stone-950 text-xs font-black shadow-lg border-2 border-white">
-                    {hp.number}
-                  </span>
-                </span>
-              </button>
-            ))}
-
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setViewingImage({ src: houseImage, alt: 'แบบบ้าน Contemporary Japandi' });
-              }}
-              className="absolute top-3 right-3 p-2 rounded-2xl bg-black/60 hover:bg-black/80 text-white backdrop-blur-md active:scale-95 shadow-md flex items-center gap-1 text-[10px] font-bold"
-            >
-              <ZoomIn className="w-3.5 h-3.5" />
-              <span>ดูเต็มจอ</span>
-            </button>
-          </div>
-
-          <div className={`grid gap-2 text-xs ${isWide ? 'grid-cols-2 md:grid-cols-3' : 'grid-cols-2'}`}>
-            {hotspots.map((hp) => (
-              <button
-                key={hp.id}
-                type="button"
-                onClick={() => setActiveItem(hp)}
-                className="text-left p-3 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 hover:border-amber-400 active:scale-98 transition-all space-y-1 shadow-xs"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="w-5 h-5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold flex items-center justify-center text-[10px]">
-                    {hp.number}
-                  </span>
-                  <span className="text-[9px] text-stone-400">{hp.badge}</span>
-                </div>
-                <p className="font-bold text-stone-800 dark:text-stone-100 truncate text-[11px]">
-                  {hp.title}
-                </p>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* ================= TAB 5: OFFICIAL SUBMISSION BLUEPRINTS ================= */}
+      {/* ================= TAB 4: OFFICIAL SUBMISSION BLUEPRINTS ================= */}
       {subTab === 'blueprints' && (
         <div
           role="tabpanel"
@@ -965,8 +672,6 @@ export default function HouseBlueprintPage({
         notes={currentNotes}
         currentUser={currentUser}
         onImageClick={(src, alt) => setViewingImage({ src, alt })}
-        onEditHotspot={activeItem?.id?.startsWith('hp_') ? () => handleOpenEditHotspot(activeItem) : null}
-        onDeleteHotspot={activeItem?.id?.startsWith('hp_') ? () => setHotspotToDelete(activeItem) : null}
         onAddNote={(newNote) => {
           onAddNote({
             ...newNote,
@@ -974,149 +679,6 @@ export default function HouseBlueprintPage({
             zoneId: activeItem.id
           });
         }}
-      />
-
-      {/* Add / Edit Hotspot Modal */}
-      {editingHotspot &&
-        createPortal(
-          <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
-            <form
-              onSubmit={handleSaveHotspot}
-              className="w-full max-w-sm bg-white dark:bg-stone-900 rounded-3xl p-5 shadow-2xl border border-stone-200 dark:border-stone-800 space-y-3.5"
-            >
-              <div className="flex items-center justify-between pb-2 border-b border-stone-100 dark:border-stone-800">
-                <span className="text-sm font-bold text-stone-800 dark:text-stone-100">
-                  {editingHotspot?.isNew ? '📍 ปักหมุดจุดใหม่บนภาพ' : '✏️ แก้ไขข้อมูลจุดนี้'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setEditingHotspot(null)}
-                  className="p-1 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="grid grid-cols-4 gap-2">
-                <div className="col-span-1">
-                  <label className="text-[11px] font-bold text-stone-500 dark:text-stone-400 block mb-1">หมายเลข</label>
-                  <input
-                    type="text"
-                    value={hotspotNumber}
-                    onChange={(e) => setHotspotNumber(e.target.value)}
-                    placeholder="1"
-                    className="w-full text-xs p-2.5 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-stone-800 dark:text-stone-100 text-center font-bold focus:outline-none focus:ring-2 focus:ring-amber-500"
-                  />
-                </div>
-                <div className="col-span-3">
-                  <label className="text-[11px] font-bold text-stone-500 dark:text-stone-400 block mb-1">ชื่อจุด / ชิ้นส่วน</label>
-                  <input
-                    type="text"
-                    placeholder="เช่น ซุ้มประตู, แนวไฟกิ่ง, กันสาด"
-                    value={hotspotTitle}
-                    onChange={(e) => setHotspotTitle(e.target.value)}
-                    className="w-full text-xs p-2.5 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-stone-800 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-[11px] font-bold text-stone-500 dark:text-stone-400 block mb-1">คำอธิบายย่อ</label>
-                <input
-                  type="text"
-                  placeholder="เช่น ระดับ +0.40 ม., ไฟ Warm White"
-                  value={hotspotSubtitle}
-                  onChange={(e) => setHotspotSubtitle(e.target.value)}
-                  className="w-full text-xs p-2.5 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-stone-800 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                />
-              </div>
-
-              <div className="space-y-2 pt-1 border-t border-stone-100 dark:border-stone-800">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-stone-700 dark:text-stone-300">📐 สเปกก่อสร้าง</span>
-                  <button
-                    type="button"
-                    onClick={() => setHotspotSpecs([...hotspotSpecs, { label: '', value: '' }])}
-                    className="text-[10px] font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-800/60"
-                  >
-                    + เพิ่มสเปก
-                  </button>
-                </div>
-
-                <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
-                  {hotspotSpecs.map((spec, i) => (
-                    <div key={i} className="flex gap-1.5 items-center">
-                      <input
-                        type="text"
-                        placeholder="หัวข้อ"
-                        value={spec.label}
-                        onChange={(e) => {
-                          const updated = [...hotspotSpecs];
-                          updated[i].label = e.target.value;
-                          setHotspotSpecs(updated);
-                        }}
-                        className="w-1/3 text-[11px] p-2 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-stone-800 dark:text-stone-100"
-                      />
-                      <input
-                        type="text"
-                        placeholder="รายละเอียด"
-                        value={spec.value}
-                        onChange={(e) => {
-                          const updated = [...hotspotSpecs];
-                          updated[i].value = e.target.value;
-                          setHotspotSpecs(updated);
-                        }}
-                        className="flex-1 text-[11px] p-2 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-stone-800 dark:text-stone-100"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setHotspotSpecs(hotspotSpecs.filter((_, idx) => idx !== i))}
-                        className="p-1 text-stone-400 hover:text-rose-500"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setEditingHotspot(null)}
-                  className="flex-1 py-2.5 rounded-2xl text-xs bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-bold"
-                >
-                  ยกเลิก
-                </button>
-                <button
-                  type="submit"
-                  className={`flex-1 py-2.5 rounded-2xl text-xs font-bold text-white shadow-md ${
-                    isJob ? 'bg-sky-600' : 'bg-rose-500'
-                  }`}
-                >
-                  บันทึกจุดนี้
-                </button>
-              </div>
-            </form>
-          </div>,
-          document.body
-        )}
-
-      <ConfirmModal
-        isOpen={!!hotspotToDelete}
-        title="ยืนยันการลบจุดบนภาพ"
-        message={`คุณต้องการลบจุด "${hotspotToDelete?.title}" ออกจากภาพบ้านหรือไม่?`}
-        onConfirm={() => {
-          if (hotspotToDelete) {
-            const updated = hotspots.filter((h) => h.id !== hotspotToDelete.id);
-            setHotspots(updated);
-            StorageService.saveHouseHotspots(updated);
-            setHotspotToDelete(null);
-            setActiveItem(null);
-          }
-        }}
-        onCancel={() => setHotspotToDelete(null)}
       />
 
       <ImageViewerModal

@@ -48,7 +48,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('notes');
   const activeIndex = TABS.indexOf(activeTab);
 
-  // Shared House Sub-Tab ('newplan' | 'cctv' | 'electrical' | 'house3d' | 'blueprints')
+  // Shared House Sub-Tab ('newplan' | 'cctv' | 'electrical' | 'blueprints')
   const [houseSubTab, setHouseSubTab] = useState('newplan');
 
   // Desktop Top Workspace Mode ('dashboard' | 'house_full')
@@ -271,7 +271,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50/70 dark:bg-stone-950 text-stone-800 dark:text-stone-100 flex flex-col font-sans antialiased selection:bg-amber-200 overflow-x-hidden transition-colors duration-200">
+    <div className="min-h-[100dvh] bg-slate-50/70 dark:bg-stone-950 text-stone-800 dark:text-stone-100 flex flex-col font-sans antialiased selection:bg-amber-200 overflow-x-hidden transition-colors duration-200">
       <Header
         currentUser={currentUser}
         onSwitchUser={handleSwitchUser}
@@ -315,7 +315,7 @@ export default function App() {
               aria-selected={desktopWorkspace === 'house_full' && houseSubTab === 'newplan'}
               onClick={() => openDesktopHouseSubTab('newplan')}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border-b-2 ${
-                desktopWorkspace === 'house_full' && ['newplan', 'house3d', 'blueprints'].includes(houseSubTab)
+                desktopWorkspace === 'house_full' && ['newplan', 'blueprints'].includes(houseSubTab)
                   ? 'bg-amber-50 dark:bg-stone-800 text-stone-950 dark:text-amber-300 border-[#8B6F4E] dark:border-amber-400 shadow-xs'
                   : 'text-stone-600 dark:text-stone-400 border-transparent hover:text-stone-900 dark:hover:text-stone-200'
               }`}
@@ -463,7 +463,7 @@ export default function App() {
         /* ================= MOBILE SWIPEABLE CAROUSEL ================= */
         <>
           <main
-            className="flex-1 w-full max-w-md mx-auto overflow-hidden relative select-none"
+            className="flex-1 w-full max-w-md sm:max-w-2xl md:max-w-3xl mx-auto overflow-hidden relative select-none pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]"
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}

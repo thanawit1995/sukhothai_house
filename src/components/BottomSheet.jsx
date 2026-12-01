@@ -1,6 +1,41 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Send, Paperclip, CheckCircle2, Circle, Edit3, Trash2, ZoomIn } from 'lucide-react';
+import { X, Send, Image as ImageIcon, Edit3, Trash2, ZoomIn } from 'lucide-react';
+
+function readAndResizeImage(file, maxDim = 1400) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const dataUrl = reader.result;
+      if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) {
+        resolve(dataUrl);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        const { width, height } = img;
+        if (width <= maxDim && height <= maxDim) {
+          resolve(dataUrl);
+          return;
+        }
+        const scale = Math.min(maxDim / width, maxDim / height);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(width * scale);
+        canvas.height = Math.round(height * scale);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(dataUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 export default function BottomSheet({ 
   isOpen, 
@@ -17,10 +52,12 @@ export default function BottomSheet({
   onEditHotspot,
   onDeleteHotspot
 }) {
-  const [newNoteText, setNewNoteText] = React.useState('');
+  const [newNoteText, setNewNoteText] = useState('');
+  const [noteImagePreview, setNoteImagePreview] = useState(null);
+  const fileInputRef = useRef(null);
   const isJob = currentUser === 'JOB';
 
-  // Handle escape key
+  // Handle escape key & reset draft when closed
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') onClose();
@@ -28,6 +65,9 @@ export default function BottomSheet({
     if (isOpen) {
       window.addEventListener('keydown', handleKeyDown);
       document.body.style.overflow = 'hidden';
+    } else {
+      setNewNoteText('');
+      setNoteImagePreview(null);
     }
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
@@ -37,16 +77,29 @@ export default function BottomSheet({
 
   if (!isOpen) return null;
 
+  const handleNoteImageChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const result = await readAndResizeImage(file);
+    setNoteImagePreview(result);
+    e.target.value = '';
+  };
+
   const handleSubmitNote = (e) => {
     e.preventDefault();
-    if (!newNoteText.trim()) return;
+    if (!newNoteText.trim() && !noteImagePreview) return;
+    const attachments = noteImagePreview
+      ? [{ type: 'image', url: noteImagePreview, label: 'รูปประกอบโน้ต' }]
+      : [];
     onAddNote({
-      content: newNoteText.trim(),
+      content: newNoteText.trim() || 'แนบรูปภาพประกอบ',
       createdBy: currentUser,
       title: title || 'โน้ตจุดสำคัญ',
+      attachments,
       createdAt: new Date().toISOString()
     });
     setNewNoteText('');
+    setNoteImagePreview(null);
   };
 
   const content = (
@@ -58,7 +111,7 @@ export default function BottomSheet({
       />
 
       {/* Sheet Modal Container */}
-      <div className="relative z-10 w-full max-w-md mx-auto bg-white dark:bg-stone-900 rounded-t-3xl shadow-2xl border-t border-stone-200 dark:border-stone-800 max-h-[85vh] flex flex-col animate-slide-up">
+      <div className="relative z-10 w-full max-w-md sm:max-w-xl mx-auto bg-white dark:bg-stone-900 rounded-t-3xl shadow-2xl border-t border-stone-200 dark:border-stone-800 max-h-[85dvh] landscape:max-h-[92dvh] flex flex-col animate-slide-up">
         
         {/* Swipe Handle Indicator */}
         <div className="pt-3 pb-1 flex justify-center cursor-grab active:cursor-grabbing" onClick={onClose}>
@@ -181,6 +234,26 @@ export default function BottomSheet({
                     <p className="text-stone-700 dark:text-stone-200 text-xs leading-relaxed">
                       {note.content}
                     </p>
+                    {note.attachments && note.attachments.length > 0 && (
+                      <div className="grid grid-cols-2 gap-2 pt-1.5">
+                        {note.attachments.map((att, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => onImageClick && onImageClick(att.url, att.label || note.title || title)}
+                            className="relative rounded-xl overflow-hidden border border-stone-200 dark:border-stone-800 bg-stone-100 dark:bg-stone-900 h-24 group cursor-pointer active:scale-98 transition-transform"
+                            title="แตะเพื่อขยายดูรูปภาพ"
+                          >
+                            <img src={att.url} alt={att.label || 'รูปประกอบ'} className="w-full h-full object-cover" />
+                            <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                              <span className="text-[10px] bg-black/70 text-white px-2 py-0.5 rounded-full flex items-center gap-1 font-bold">
+                                <ZoomIn className="w-3 h-3" /> ขยายดู
+                              </span>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -190,8 +263,49 @@ export default function BottomSheet({
         </div>
 
         {/* Bottom Input Field for Adding Quick Note */}
-        <div className="p-3 border-t border-stone-100 dark:border-stone-800 bg-stone-50 dark:bg-stone-950 pb-[max(env(safe-area-inset-bottom),14px)]">
+        <div className="p-3 border-t border-stone-100 dark:border-stone-800 bg-stone-50 dark:bg-stone-950 pb-[max(env(safe-area-inset-bottom),14px)] space-y-2">
+          {noteImagePreview && (
+            <div className="flex items-center gap-2 bg-white dark:bg-stone-900 p-1.5 rounded-2xl border border-stone-200 dark:border-stone-800">
+              <button
+                type="button"
+                onClick={() => onImageClick && onImageClick(noteImagePreview, 'ตัวอย่างรูปที่กำลังแนบ')}
+                className="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 border border-stone-200 dark:border-stone-700"
+                title="แตะเพื่อดูรูปขนาดเต็ม"
+              >
+                <img src={noteImagePreview} alt="ตัวอย่างรูป" className="w-full h-full object-cover" />
+              </button>
+              <span className="text-[11px] font-semibold text-stone-600 dark:text-stone-300 flex-1 truncate">
+                แนบรูปภาพประกอบแล้ว (แตะรูปเพื่อขยาย)
+              </span>
+              <button
+                type="button"
+                onClick={() => setNoteImagePreview(null)}
+                className="w-7 h-7 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-500 hover:text-rose-500 flex items-center justify-center shrink-0"
+                aria-label="ลบรูปที่แนบ"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           <form onSubmit={handleSubmitNote} className="flex items-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleNoteImageChange}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="w-10 h-10 rounded-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-stone-600 dark:text-stone-300 hover:border-amber-400 flex items-center justify-center shrink-0 active:scale-95 transition-all"
+              title="อัปโหลดรูปประกอบโน้ต"
+              aria-label="อัปโหลดรูปประกอบโน้ต"
+            >
+              <ImageIcon className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            </button>
+
             <div className="relative flex-1">
               <input
                 type="text"
@@ -204,10 +318,11 @@ export default function BottomSheet({
             
             <button
               type="submit"
-              disabled={!newNoteText.trim()}
-              className={`w-10 h-10 rounded-full flex items-center justify-center text-white transition-all active:scale-95 disabled:opacity-40 ${
+              disabled={!newNoteText.trim() && !noteImagePreview}
+              className={`w-10 h-10 rounded-full flex items-center justify-center text-white transition-all active:scale-95 disabled:opacity-40 shrink-0 ${
                 isJob ? 'bg-sky-600 hover:bg-sky-700' : 'bg-rose-600 hover:bg-rose-700'
               }`}
+              aria-label="ส่งโน้ต"
             >
               <Send className="w-4 h-4 ml-0.5" />
             </button>

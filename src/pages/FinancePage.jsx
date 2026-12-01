@@ -103,7 +103,7 @@ export default function FinancePage({ expenses, onAddExpense, onUpdateExpense, o
   };
 
   return (
-    <div className="space-y-4 pb-24 max-w-md mx-auto px-4 pt-3">
+    <div className="space-y-4 pb-24 max-w-md sm:max-w-2xl md:max-w-3xl mx-auto px-4 pt-3">
       
       {/* Top Interactive Filterable Dashboard (Req 5) */}
       <div className="bg-gradient-to-br from-amber-400 via-amber-500 to-amber-600 rounded-3xl p-4 text-stone-950 shadow-md space-y-3">

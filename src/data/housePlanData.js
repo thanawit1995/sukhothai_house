@@ -152,7 +152,7 @@ export const NEW_PLAN_ROOMS = [
     dim: '4.00 × 3.90 ม. (15.6 ตร.ม.)',
     rect: { x: 2.0, y: 3.3, w: 4.0, h: 3.9 },
     badge: 'ศูนย์กลาง Router & H500',
-    image: './images/interior_bedroom.png',
+    image: './images/room_office.jpg',
     highlights: [
       'ผนังตะวันตกก่อทึบบิวท์อินชั้นหนังสือเต็มผนัง 3.70 ม. กันแดดบ่าย',
       'ผนังตะวันออกใส่ประตูกระจกบานเลื่อน 4 บาน (3.10 ม.) เชื่อมโถงรับแขก',
@@ -167,7 +167,7 @@ export const NEW_PLAN_ROOMS = [
     dim: '2.80 × 1.50 ม. (+โถงเว้า 1.20 ม.)',
     rect: { x: 2.0, y: 7.2, w: 4.0, h: 1.5 },
     badge: 'ห้องน้ำส่วนกลาง',
-    image: './images/drawings/A-501_Bathroom_Details.png',
+    image: './images/room_bath2.jpg',
     highlights: [
       'ห้องน้ำส่วนกลาง 2.80 × 1.50 ม. แยกเปียก-แห้ง กระจกนิรภัย 10 มม.',
       'เว้นโถงโค้งเว้าหน้าห้องน้ำ 1.20 × 1.50 ม. เดินเข้าห้องน้ำ 2 และห้องเก็บของได้คล่องตัว',
@@ -181,7 +181,7 @@ export const NEW_PLAN_ROOMS = [
     dim: '4.00 × 3.50 ม. (14.0 ตร.ม.)',
     rect: { x: 2.0, y: 8.7, w: 4.0, h: 3.5 },
     badge: 'เก็บของ & ซักผ้าในร่ม',
-    image: './images/interior_dining.png',
+    image: './images/room_storage.jpg',
     highlights: [
       'ปรับจากห้องนอน 1 เป็นห้องเก็บของขนาดใหญ่และวางเครื่องซักผ้าในร่ม',
       'ประตูเปิดจากโถงโค้งหน้าห้องน้ำ 2 (ไม่เปิดเข้าโซนทานอาหาร)',
@@ -195,7 +195,7 @@ export const NEW_PLAN_ROOMS = [
     dim: '4.00 × 1.30 ม. (5.2 ตร.ม.)',
     rect: { x: 6.0, y: 2.0, w: 4.0, h: 1.3 },
     badge: 'หันทิศเหนือ ร่มตลอดวัน',
-    image: './images/project_contemporary_house.png',
+    image: './images/perspective_japandi_warm.jpg',
     highlights: [
       'เฉลียงเปิดโล่งเชื่อมกับโรงจอดรถ 2 คัน ไม่มีผนังทึบกั้นขวางลม',
       'เปลี่ยนประตูเข้าบ้านเป็น "ประตูไม้ทึบหลัก" กว้าง 1.60 ม. เพิ่มความเป็นส่วนตัวและปลอดภัย'
@@ -208,7 +208,7 @@ export const NEW_PLAN_ROOMS = [
     dim: '4.00 × 6.90 ม. (27.6 ตร.ม.)',
     rect: { x: 6.0, y: 3.3, w: 4.0, h: 6.9 },
     badge: 'หัวใจของบ้าน ฝ้าสูง 3.00 ม.',
-    image: './images/interior_living.png',
+    image: './images/exterior_facade.png',
     highlights: [
       'ผนังฝั่งตะวันออก (ติดโรงรถ) เป็นผนังทีวีหลักพร้อมสาย LAN CAT6 ซ่อนในผนัง',
       'โซฟานั่งเล่นหันรับทีวีและเชื่อมสายตาไปห้องทำงานผ่านประตูกระจก 4 บาน',
@@ -222,7 +222,7 @@ export const NEW_PLAN_ROOMS = [
     dim: '4.00 × 2.00 ม. (+ลานตากผ้า 4.0×1.3 ม.)',
     rect: { x: 6.0, y: 10.2, w: 4.0, h: 2.0 },
     badge: 'กั้นกลิ่น + ตู้ไฟ MDB',
-    image: './images/interior_kitchen.png',
+    image: './images/room_kitchen.jpg',
     highlights: [
       'เคาน์เตอร์ครัวปูนรูปตัว L พร้อมประตูกระจกบานเลื่อนกั้นกลิ่นอาหาร',
       'ติดตั้งตู้เมนไฟฟ้า MDB ที่ผนังครัว',
@@ -236,7 +236,7 @@ export const NEW_PLAN_ROOMS = [
     dim: '6.00 × 5.70 ม. (34.2 ตร.ม.)',
     rect: { x: 10.0, y: 2.0, w: 6.0, h: 5.7 },
     badge: 'ตรงประตูเลื่อนเดี่ยว 6.0 ม.',
-    image: './images/perspective_japandi_warm.jpg',
+    image: './images/project_contemporary_house.png',
     highlights: [
       'จอดรถยนต์ 2 คันสบาย ตรงแนวประตูรั้วเลื่อนบานเดี่ยวกว้าง 6.00 ม.',
       'เตรียมจุด EV Charger และท่อไฟมอเตอร์ประตูรั้วเลื่อนไฟฟ้า',
@@ -265,7 +265,7 @@ export const NEW_PLAN_ROOMS = [
     dim: '1.70 × 3.00 ม. (5.1 ตร.ม.)',
     rect: { x: 14.3, y: 9.2, w: 1.7, h: 3.0 },
     badge: 'ห้องน้ำในตัว Master',
-    image: './images/drawings/A-501_Bathroom_Details.png',
+    image: './images/room_bath1.jpg',
     highlights: [
       'ประตูเปิดจากโถงเว้า 1.70 × 1.50 ม. ด้านทิศเหนือ ไม่ชนแนวตู้เสื้อผ้า',
       'แยกโซนเปียก-แห้งด้วยกระจกนิรภัยเทมเปอร์ 10 มม. พร้อมจุดน้ำอุ่น WH.'

@@ -42,8 +42,10 @@ export default function Header({
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border-b border-amber-100 dark:border-stone-800 shadow-xs transition-colors">
-      <div className={`mx-auto px-3 sm:px-4 pt-[max(env(safe-area-inset-top),10px)] pb-2 transition-all duration-300 ${
-        viewMode === 'desktop' ? 'max-w-7xl px-6' : 'max-w-md'
+      <div className={`mx-auto pt-[max(env(safe-area-inset-top),10px)] landscape:pt-[max(env(safe-area-inset-top),6px)] pb-2 landscape:pb-1.5 transition-all duration-300 ${
+        viewMode === 'desktop'
+          ? 'max-w-7xl px-6'
+          : 'max-w-md sm:max-w-2xl md:max-w-3xl pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:px-4'
       }`}>
         
         {/* Row 1: Logo & Controls */}

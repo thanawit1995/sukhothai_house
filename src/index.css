@@ -8,6 +8,10 @@
     --safe-bottom: env(safe-area-inset-bottom, 0px);
   }
 
+  html {
+    scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
   html.dark {
     color-scheme: dark;
   }
