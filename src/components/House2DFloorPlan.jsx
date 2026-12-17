@@ -1,5 +1,13 @@
-import React, { useId, useRef, useState } from 'react';
-import { SlidersHorizontal, ChevronDown, ChevronUp, ZoomIn } from 'lucide-react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import {
+  SlidersHorizontal,
+  ChevronDown,
+  ChevronUp,
+  ZoomIn,
+  Maximize2,
+  Minimize2,
+  RotateCcw
+} from 'lucide-react';
 import {
   FLOOR_PLAN_2D_DOORS,
   FLOOR_PLAN_2D_WINDOWS,
@@ -107,10 +115,127 @@ export default function House2DFloorPlan({
   const [isLayersOpen, setIsLayersOpen] = useState(false);
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
   const [zoomPct, setZoomPct] = useState(100);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [fsScale, setFsScale] = useState(1);
+  const [fsPan, setFsPan] = useState({ x: 0, y: 0 });
   const [selectedEntity, setSelectedEntity] = useState({ kind: 'room', id: 'room_living' });
   const [scheduleTab, setScheduleTab] = useState('doors');
 
   const schedTabRefs = useRef({});
+  const fsDialogRef = useRef(null);
+  const fsCanvasRef = useRef(null);
+  const usedNativeFsRef = useRef(false);
+  const pointersRef = useRef(new Map());
+  const pinchStartRef = useRef(null);
+  const panStartRef = useRef(null);
+  const wasDraggedRef = useRef(false);
+  const prevLandscapeRef = useRef(
+    typeof window !== 'undefined' ? window.innerWidth > window.innerHeight : true
+  );
+
+  const clampFsPan = useCallback((x, y, scale) => {
+    if (scale <= 1) return { x: 0, y: 0 };
+    const rect = fsCanvasRef.current?.getBoundingClientRect();
+    const maxX = ((rect?.width || 360) * (scale - 1)) / 2 + 80;
+    const maxY = ((rect?.height || 360) * (scale - 1)) / 2 + 80;
+    return {
+      x: Math.min(maxX, Math.max(-maxX, x)),
+      y: Math.min(maxY, Math.max(-maxY, y))
+    };
+  }, []);
+
+  const resetFsView = useCallback(() => {
+    setFsScale(1);
+    setFsPan({ x: 0, y: 0 });
+  }, []);
+
+  const enterFullscreen = () => {
+    const dlg = fsDialogRef.current;
+    if (!dlg) return;
+    if (!dlg.open) {
+      dlg.showModal();
+    }
+    resetFsView();
+    setIsFullscreen(true);
+    prevLandscapeRef.current = window.innerWidth > window.innerHeight;
+    const req = dlg.requestFullscreen?.();
+    if (req && typeof req.then === 'function') {
+      req
+        .then(() => {
+          usedNativeFsRef.current = true;
+        })
+        .catch(() => {});
+    }
+  };
+
+  const exitFullscreen = () => {
+    if (document.fullscreenElement === fsDialogRef.current) {
+      document.exitFullscreen?.().catch(() => {});
+    }
+    usedNativeFsRef.current = false;
+    if (fsDialogRef.current?.open) {
+      fsDialogRef.current.close();
+    }
+  };
+
+  const handleFsClose = () => {
+    setIsFullscreen(false);
+    resetFsView();
+    pointersRef.current.clear();
+    pinchStartRef.current = null;
+    panStartRef.current = null;
+    if (document.fullscreenElement === fsDialogRef.current) {
+      document.exitFullscreen?.().catch(() => {});
+    }
+    usedNativeFsRef.current = false;
+  };
+
+  useEffect(() => {
+    const onFsChange = () => {
+      if (usedNativeFsRef.current && !document.fullscreenElement) {
+        usedNativeFsRef.current = false;
+        if (fsDialogRef.current?.open) {
+          fsDialogRef.current.close();
+        }
+      }
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const onResize = () => {
+      const isLandscapeNow = window.innerWidth > window.innerHeight;
+      if (isLandscapeNow !== prevLandscapeRef.current) {
+        prevLandscapeRef.current = isLandscapeNow;
+        resetFsView();
+      }
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [isFullscreen, resetFsView]);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const el = fsCanvasRef.current;
+    if (!el) return;
+    const onWheel = (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.12 : 0.89;
+      setFsScale((prev) => {
+        const next = Math.min(4, Math.max(1, Number((prev * factor).toFixed(3))));
+        if (next <= 1) {
+          setFsPan({ x: 0, y: 0 });
+        } else {
+          setFsPan((p) => clampFsPan(p.x, p.y, next));
+        }
+        return next;
+      });
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [isFullscreen, clampFsPan]);
 
   const selectEntity = (kind, id, { toggle = true } = {}) => {
     setSelectedEntity((prev) => {
@@ -125,12 +250,98 @@ export default function House2DFloorPlan({
   };
 
   const handleSvgClick = (e) => {
+    if (wasDraggedRef.current) {
+      wasDraggedRef.current = false;
+      return;
+    }
     const hit = e.target?.closest?.('.fp2d-svg-hit');
     if (!hit) return;
     const { kind, id } = hit.dataset;
     if (kind && id) {
       selectEntity(kind, id);
     }
+  };
+
+  const handleFsPointerDown = (e) => {
+    if (!isFullscreen) return;
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    wasDraggedRef.current = false;
+
+    if (pointersRef.current.size === 1) {
+      panStartRef.current = {
+        x: e.clientX,
+        y: e.clientY,
+        panX: fsPan.x,
+        panY: fsPan.y
+      };
+      pinchStartRef.current = null;
+    } else if (pointersRef.current.size === 2) {
+      const pts = Array.from(pointersRef.current.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      pinchStartRef.current = { dist: Math.max(1, dist), scale: fsScale };
+      panStartRef.current = null;
+    }
+  };
+
+  const handleFsPointerMove = (e) => {
+    if (!isFullscreen || !pointersRef.current.has(e.pointerId)) return;
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pointersRef.current.size === 2 && pinchStartRef.current) {
+      const pts = Array.from(pointersRef.current.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const next = Math.min(
+        4,
+        Math.max(1, Number((pinchStartRef.current.scale * (dist / pinchStartRef.current.dist)).toFixed(3)))
+      );
+      wasDraggedRef.current = true;
+      setFsScale(next);
+      if (next <= 1) {
+        setFsPan({ x: 0, y: 0 });
+      } else {
+        setFsPan((p) => clampFsPan(p.x, p.y, next));
+      }
+    } else if (pointersRef.current.size === 1 && panStartRef.current) {
+      const dx = e.clientX - panStartRef.current.x;
+      const dy = e.clientY - panStartRef.current.y;
+      if (Math.hypot(dx, dy) > 6) {
+        wasDraggedRef.current = true;
+      }
+      if (fsScale > 1) {
+        setFsPan(clampFsPan(panStartRef.current.panX + dx, panStartRef.current.panY + dy, fsScale));
+      }
+    }
+  };
+
+  const handleFsPointerEnd = (e) => {
+    if (!isFullscreen) return;
+    pointersRef.current.delete(e.pointerId);
+    if (pointersRef.current.size < 2) {
+      pinchStartRef.current = null;
+    }
+    if (pointersRef.current.size === 1) {
+      const remaining = Array.from(pointersRef.current.values())[0];
+      panStartRef.current = {
+        x: remaining.x,
+        y: remaining.y,
+        panX: fsPan.x,
+        panY: fsPan.y
+      };
+    } else if (pointersRef.current.size === 0) {
+      panStartRef.current = null;
+    }
+  };
+
+  const stepFsZoom = (delta) => {
+    setFsScale((prev) => {
+      const next = Math.min(4, Math.max(1, Number((prev + delta).toFixed(2))));
+      if (next <= 1) {
+        setFsPan({ x: 0, y: 0 });
+      } else {
+        setFsPan((p) => clampFsPan(p.x, p.y, next));
+      }
+      return next;
+    });
   };
 
   const handleSchedTabSelect = (tabId) => {
@@ -239,14 +450,25 @@ export default function House2DFloorPlan({
               type="button"
               onClick={() => setIsLayersOpen((prev) => !prev)}
               aria-expanded={isLayersOpen}
-              className={`h-7 px-2.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+              className={`h-7 px-2 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
                 isLayersOpen
                   ? 'bg-[var(--fp-primary)] text-[var(--fp-primary-fg)] border-transparent'
                   : 'border-[var(--fp-border)] bg-[var(--fp-card)] text-[var(--fp-fg)]'
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>เลเยอร์</span>
+              <span className="hidden sm:inline">เลเยอร์</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={enterFullscreen}
+              className="h-7 px-2.5 rounded-lg bg-stone-900 dark:bg-amber-500 text-white dark:text-stone-950 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shadow-xs"
+              aria-label="เปิดผัง 2D เต็มจอ"
+              title="ดูผัง 2D เต็มจอ"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+              <span>เต็มจอ</span>
             </button>
           </div>
         </div>
@@ -281,24 +503,151 @@ export default function House2DFloorPlan({
 
       {/* Main 2D Blueprint + Unified Selected Item Card */}
       <div className={`grid grid-cols-1 ${isWide ? 'xl:grid-cols-12' : ''} gap-3 items-start`}>
-        {/* SVG 2D Architectural Canvas */}
+        {/* SVG 2D Architectural Canvas (Promoted to Top Layer when Fullscreen) */}
         <section
           className={`${
             isWide ? 'xl:col-span-8' : ''
           } bg-[var(--fp-card)] border border-[var(--fp-border)] rounded-2xl p-2 space-y-2 min-w-0`}
         >
-          <div
-            className="overflow-auto rounded-xl border border-[var(--fp-border)] blueprint-paper"
-            data-no-tab-swipe="true"
+          <dialog
+            ref={fsDialogRef}
+            className="fs-dialog"
+            onClose={handleFsClose}
+            aria-label="ผังบ้าน 2D เต็มจอ"
           >
-            <div style={{ width: `${zoomPct}%`, transformOrigin: 'top left' }}>
-              {/* Scale: 100 SVG units = 1.00 meter. Origin (0,0) = North-West corner of 14.00 x 10.20 m house */}
-              <svg
-                viewBox={svgViewBox}
-                className="w-full h-auto block select-none"
-                xmlns="http://www.w3.org/2000/svg"
-                onClick={handleSvgClick}
+            <div
+              className={
+                isFullscreen
+                  ? 'w-full h-full flex flex-col blueprint-paper overflow-hidden'
+                  : 'w-full'
+              }
+            >
+              {/* Fullscreen Safe-Area Top Bar */}
+              {isFullscreen && (
+                <div className="shrink-0 z-10 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border-b border-stone-200 dark:border-stone-800 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <div className="inline-flex items-center p-0.5 rounded-xl bg-[var(--fp-sidebar)] border border-[var(--fp-border)]">
+                      <button
+                        type="button"
+                        onClick={() => setViewMode('house')}
+                        className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer transition-colors ${
+                          viewMode === 'house'
+                            ? 'bg-[var(--fp-primary)] text-[var(--fp-primary-fg)]'
+                            : 'text-[var(--fp-muted)]'
+                        }`}
+                      >
+                        ตัวบ้าน
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setViewMode('plot')}
+                        className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer transition-colors ${
+                          viewMode === 'plot'
+                            ? 'bg-[var(--fp-primary)] text-[var(--fp-primary-fg)]'
+                            : 'text-[var(--fp-muted)]'
+                        }`}
+                      >
+                        ทั้งที่ดิน
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setIsLayersOpen((prev) => !prev)}
+                        aria-expanded={isLayersOpen}
+                        className={`h-7 px-2.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+                          isLayersOpen
+                            ? 'bg-[var(--fp-primary)] text-[var(--fp-primary-fg)] border-transparent'
+                            : 'border-[var(--fp-border)] bg-[var(--fp-card)] text-[var(--fp-fg)]'
+                        }`}
+                      >
+                        <SlidersHorizontal className="w-3.5 h-3.5" />
+                        <span>เลเยอร์</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={exitFullscreen}
+                        className="h-7 px-2.5 rounded-lg bg-stone-900 dark:bg-amber-500 text-white dark:text-stone-950 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                        aria-label="ปิดเต็มจอ"
+                      >
+                        <Minimize2 className="w-3.5 h-3.5" />
+                        <span>ปิด</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {isLayersOpen && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]">
+                      {[
+                        { label: 'ระยะ', checked: showDims, toggle: () => setShowDims((v) => !v) },
+                        { label: 'ป้าย', checked: showTags, toggle: () => setShowTags((v) => !v) },
+                        { label: 'เฟอร์ฯ', checked: showFurn, toggle: () => setShowFurn((v) => !v) },
+                        { label: 'ชายคา', checked: showEaves, toggle: () => setShowEaves((v) => !v) }
+                      ].map((layer) => (
+                        <button
+                          key={layer.label}
+                          type="button"
+                          onClick={layer.toggle}
+                          aria-pressed={layer.checked}
+                          className={`px-2.5 py-0.5 rounded-full font-bold border cursor-pointer ${
+                            layer.checked
+                              ? 'bg-[var(--fp-secondary)] text-[var(--fp-secondary-fg)] border-amber-300 dark:border-amber-700'
+                              : 'bg-transparent text-[var(--fp-muted)] border-[var(--fp-border)]'
+                          }`}
+                        >
+                          {layer.checked ? '✓ ' : ''}
+                          {layer.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div
+                ref={fsCanvasRef}
+                onPointerDown={handleFsPointerDown}
+                onPointerMove={handleFsPointerMove}
+                onPointerUp={handleFsPointerEnd}
+                onPointerCancel={handleFsPointerEnd}
+                className={
+                  isFullscreen
+                    ? `flex-1 min-h-0 w-full overflow-hidden relative flex items-center justify-center touch-none blueprint-paper ${
+                        fsScale > 1 ? 'cursor-grab active:cursor-grabbing' : ''
+                      }`
+                    : 'overflow-auto rounded-xl border border-[var(--fp-border)] blueprint-paper'
+                }
+                data-no-tab-swipe="true"
               >
+                <div
+                  style={
+                    isFullscreen
+                      ? {
+                          width: '100%',
+                          height: '100%',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          transform: `translate3d(${fsPan.x}px, ${fsPan.y}px, 0) scale(${fsScale})`,
+                          transformOrigin: 'center center'
+                        }
+                      : { width: `${zoomPct}%`, transformOrigin: 'top left' }
+                  }
+                >
+                  {/* Scale: 100 SVG units = 1.00 meter. Origin (0,0) = North-West corner of 14.00 x 10.20 m house */}
+                  <svg
+                    viewBox={svgViewBox}
+                    preserveAspectRatio="xMidYMid meet"
+                    className={
+                      isFullscreen
+                        ? 'w-full h-full max-w-full max-h-full block select-none'
+                        : 'w-full h-auto block select-none'
+                    }
+                    xmlns="http://www.w3.org/2000/svg"
+                    onClick={handleSvgClick}
+                  >
                 <defs>
                   {/* Architectural Patterns */}
                   <pattern id={patWoodId} width="120" height="24" patternUnits="userSpaceOnUse">
@@ -1107,8 +1456,72 @@ export default function House2DFloorPlan({
                   </g>
                 </g>
               </svg>
+                </div>
+              </div>
+
+              {/* Fullscreen Safe-Area Bottom Bar */}
+              {isFullscreen && (
+                <div className="shrink-0 z-10 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border-t border-stone-200 dark:border-stone-800 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                    {entityDetails ? (
+                      <>
+                        <span className="font-bold text-[var(--fp-fg)] truncate">
+                          {entityDetails.title}
+                        </span>
+                        {matchedRoom && onOpenRoomNotes && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              exitFullscreen();
+                              onOpenRoomNotes(matchedRoom);
+                            }}
+                            className="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500 text-stone-950 text-[11px] font-bold cursor-pointer"
+                          >
+                            📝 โน้ต ({matchedRoomNotes.length})
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-[11px] text-[var(--fp-muted)]">
+                        2 นิ้วจีบซูม • แตะห้อง/ประตู/หน้าต่าง
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => stepFsZoom(-0.4)}
+                      className="w-7 h-7 rounded-lg border border-[var(--fp-border)] bg-[var(--fp-card)] text-[var(--fp-fg)] font-bold cursor-pointer flex items-center justify-center"
+                      aria-label="ซูมออก"
+                    >
+                      −
+                    </button>
+                    <span className="px-1.5 font-mono text-[11px] tabular-nums text-[var(--fp-fg)]">
+                      {Math.round(fsScale * 100)}%
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => stepFsZoom(0.4)}
+                      className="w-7 h-7 rounded-lg border border-[var(--fp-border)] bg-[var(--fp-card)] text-[var(--fp-fg)] font-bold cursor-pointer flex items-center justify-center"
+                      aria-label="ซูมเข้า"
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      onClick={resetFsView}
+                      className="h-7 px-2 rounded-lg border border-[var(--fp-border)] bg-[var(--fp-sidebar)] text-[var(--fp-fg)] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                      title="ปรับพอดีจอ"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>พอดีจอ</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
+          </dialog>
 
           {/* Ultra-compact footer legend inside SVG card */}
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-[10.5px] text-[var(--fp-muted)]">

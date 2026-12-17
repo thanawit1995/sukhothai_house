@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Zap,
   Lightbulb,
@@ -8,7 +8,13 @@ import {
   ArrowRight,
   CheckCircle2,
   AlertCircle,
-  FileSpreadsheet
+  AlertTriangle,
+  FileSpreadsheet,
+  Maximize2,
+  Minimize2,
+  ChevronDown,
+  ChevronUp,
+  Clock
 } from 'lucide-react';
 import MirroredHouseSvgBase from './MirroredHouseSvgBase';
 import ImageViewerModal from './ImageViewerModal';
@@ -17,7 +23,9 @@ import {
   OFFICIAL_ROOM_SUMMARY,
   ELECTRICAL_COMPARISON_ROWS,
   COMPARISON_GRAND_SUMMARY,
-  NEW_ELECTRICAL_PLAN_POINTS
+  NEW_ELECTRICAL_PLAN_POINTS,
+  ELECTRICAL_CONFLICT_ALERTS,
+  DAILY_FLOW_ELECTRICAL_PLAN
 } from '../data/electricalData';
 
 export default function ElectricalSystemTab() {
@@ -25,12 +33,65 @@ export default function ElectricalSystemTab() {
   const [activeSubView, setActiveSubView] = useState('compare'); // 'compare' | 'official'
   const [selectedPoint, setSelectedPoint] = useState(null);
   const [viewingImage, setViewingImage] = useState(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isAuditOpen, setIsAuditOpen] = useState(false);
+  const [isFlowOpen, setIsFlowOpen] = useState(false);
+
+  const fsDialogRef = useRef(null);
+  const usedNativeFsRef = useRef(false);
+
+  const enterFullscreen = () => {
+    const dlg = fsDialogRef.current;
+    if (!dlg) return;
+    if (!dlg.open) dlg.showModal();
+    setIsFullscreen(true);
+    const req = dlg.requestFullscreen?.();
+    if (req && typeof req.then === 'function') {
+      req
+        .then(() => {
+          usedNativeFsRef.current = true;
+        })
+        .catch(() => {});
+    }
+  };
+
+  const exitFullscreen = () => {
+    if (document.fullscreenElement === fsDialogRef.current) {
+      document.exitFullscreen?.().catch(() => {});
+    }
+    usedNativeFsRef.current = false;
+    if (fsDialogRef.current?.open) {
+      fsDialogRef.current.close();
+    }
+  };
+
+  const handleFsClose = () => {
+    setIsFullscreen(false);
+    if (document.fullscreenElement === fsDialogRef.current) {
+      document.exitFullscreen?.().catch(() => {});
+    }
+    usedNativeFsRef.current = false;
+  };
+
+  useEffect(() => {
+    const onFsChange = () => {
+      if (usedNativeFsRef.current && !document.fullscreenElement) {
+        usedNativeFsRef.current = false;
+        if (fsDialogRef.current?.open) {
+          fsDialogRef.current.close();
+        }
+      }
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
 
   const [showLayers, setShowLayers] = useState({
     outlets: true,
     switches: true,
     lights: true,
-    heavy: true
+    heavy: true,
+    sensors: true
   });
 
   return (
@@ -79,24 +140,24 @@ export default function ElectricalSystemTab() {
             <div className="flex items-baseline gap-1.5">
               <span className="text-sm font-bold text-stone-500 line-through">22 ปุ่ม</span>
               <ArrowRight className="w-3 h-3 text-sky-600" />
-              <span className="text-lg font-black text-stone-900 dark:text-white">19 ปุ่ม</span>
+              <span className="text-lg font-black text-stone-900 dark:text-white">22 ปุ่ม (อัจฉริยะ)</span>
             </div>
             <p className="text-[10px] text-stone-600 dark:text-stone-400">
-              ตัดสวิตช์ 2 ทาง (S2) ในห้องทำงาน & ห้องเก็บของออก ประหยัดค่าเดินสาย
+              วงจรโถง 3 จุด SW1↔SW2↔SW3 + ตัด S2 ห้องทำงาน/เก็บของ
             </p>
           </div>
 
           <div className="p-3 rounded-2xl bg-purple-50/80 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-900 space-y-1">
             <div className="flex items-center gap-1.5 text-[11px] font-bold text-purple-800 dark:text-purple-300">
-              <Lightbulb className="w-3.5 h-3.5" /> จำนวนโคมไฟ / หลอดไฟ
+              <Lightbulb className="w-3.5 h-3.5" /> โคมไฟ &amp; เซนเซอร์อัตโนมัติ
             </div>
             <div className="flex items-baseline gap-1.5">
               <span className="text-sm font-bold text-stone-500 line-through">43 โคม</span>
               <ArrowRight className="w-3 h-3 text-purple-600" />
-              <span className="text-lg font-black text-stone-900 dark:text-white">45–46 โคม</span>
+              <span className="text-lg font-black text-stone-900 dark:text-white">45–46 + Auto 3</span>
             </div>
             <p className="text-[10px] text-stone-600 dark:text-stone-400">
-              เพิ่มไฟส่องพื้นตากผ้าหลังครัว 1 ดวง (เดิมไม่มี) + ไฟซ่อนชั้นหนังสือห้องทำงาน
+              Motion Sensor เฉลียง/โรงรถ 2 จุด + Photo-Cell เสาหน้า + ไฟหลังบ้าน
             </p>
           </div>
 
@@ -145,10 +206,11 @@ export default function ElectricalSystemTab() {
           </div>
 
           {planView === 'new2d' && (
-            <div className="flex items-center gap-2.5 text-[11px] font-medium text-stone-600 dark:text-stone-300 flex-wrap">
+            <div className="flex items-center gap-2 text-[11px] font-medium text-stone-600 dark:text-stone-300 flex-wrap">
               {[
                 { key: 'outlets', label: 'ปลั๊กไฟ 220V/WP' },
                 { key: 'switches', label: 'สวิตช์ S/S2' },
+                { key: 'sensors', label: 'เซนเซอร์ Auto' },
                 { key: 'lights', label: 'หลอดไฟ' },
                 { key: 'heavy', label: 'MDB/แอร์/น้ำอุ่น/ปั๊ม' }
               ].map((item) => (
@@ -164,14 +226,86 @@ export default function ElectricalSystemTab() {
                   <span>{item.label}</span>
                 </label>
               ))}
+              <button
+                type="button"
+                onClick={enterFullscreen}
+                className="ml-auto px-2.5 py-1 rounded-xl bg-stone-900 dark:bg-amber-500 text-white dark:text-stone-950 font-bold inline-flex items-center gap-1 cursor-pointer shadow-xs"
+                aria-label="เปิดผังระบบไฟเต็มจอ"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+                <span>เต็มจอ</span>
+              </button>
             </div>
           )}
         </div>
 
         {planView === 'new2d' ? (
-          <div className="space-y-2">
-            <div className="p-2 rounded-2xl bg-[#EFECE6] dark:bg-stone-950">
-              <MirroredHouseSvgBase>
+          <div className="space-y-2.5">
+            <dialog
+              ref={fsDialogRef}
+              className="fs-dialog"
+              onClose={handleFsClose}
+              aria-label="ผังระบบไฟฟ้าเต็มจอ"
+            >
+              <div
+                className={
+                  isFullscreen
+                    ? 'w-full h-full flex flex-col bg-[#F8F6F1] dark:bg-stone-950 overflow-hidden'
+                    : 'p-2 rounded-2xl bg-[#EFECE6] dark:bg-stone-950'
+                }
+              >
+                {isFullscreen && (
+                  <div className="shrink-0 z-10 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border-b border-stone-200 dark:border-stone-800 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {[
+                        { key: 'outlets', label: 'ปลั๊ก 220V/WP' },
+                        { key: 'switches', label: 'สวิตช์' },
+                        { key: 'sensors', label: 'เซนเซอร์ Auto' },
+                        { key: 'lights', label: 'หลอดไฟ' },
+                        { key: 'heavy', label: 'MDB/แอร์/EV' }
+                      ].map((item) => (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() =>
+                            setShowLayers((prev) => ({ ...prev, [item.key]: !prev[item.key] }))
+                          }
+                          className={`px-2 py-1 rounded-full font-bold border cursor-pointer ${
+                            showLayers[item.key]
+                              ? 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-700'
+                              : 'bg-transparent text-stone-500 border-stone-300 dark:border-stone-700'
+                          }`}
+                        >
+                          {showLayers[item.key] ? '✓ ' : ''}
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={exitFullscreen}
+                      className="px-2.5 py-1 rounded-xl bg-stone-900 dark:bg-amber-500 text-white dark:text-stone-950 font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Minimize2 className="w-3.5 h-3.5" />
+                      <span>ปิด</span>
+                    </button>
+                  </div>
+                )}
+
+                <div
+                  className={
+                    isFullscreen
+                      ? 'flex-1 min-h-0 w-full flex items-center justify-center p-2 overflow-auto'
+                      : ''
+                  }
+                >
+                  <MirroredHouseSvgBase
+                    className={
+                      isFullscreen
+                        ? 'w-full h-full max-w-full max-h-full select-none rounded-xl bg-[#F8F6F1]'
+                        : 'w-full h-auto max-h-[620px] select-none touch-none rounded-2xl bg-[#F8F6F1] shadow-inner'
+                    }
+                  >
                 {/* 1. Light Fixtures & Ceiling Grid */}
                 {showLayers.lights && (
                   <g pointerEvents="none">
@@ -255,9 +389,28 @@ export default function ElectricalSystemTab() {
                   </g>
                 )}
 
-                {/* 3. Switches (S / S2) */}
+                {/* 3. Switches (S / S2 / S-Mid) + 2-Way / 3-Point Flow Links */}
                 {showLayers.switches && (
                   <g>
+                    {(NEW_ELECTRICAL_PLAN_POINTS.switchLinks || []).map((lnk, idx) => {
+                      const fromSw = NEW_ELECTRICAL_PLAN_POINTS.switches.find((s) => s.id === lnk.from);
+                      const toSw = NEW_ELECTRICAL_PLAN_POINTS.switches.find((s) => s.id === lnk.to);
+                      if (!fromSw || !toSw) return null;
+                      return (
+                        <line
+                          key={`swl-${idx}`}
+                          x1={fromSw.x}
+                          y1={fromSw.y}
+                          x2={toSw.x}
+                          y2={toSw.y}
+                          stroke="#0284C7"
+                          strokeWidth="0.06"
+                          strokeDasharray="0.18 0.12"
+                          opacity="0.65"
+                          pointerEvents="none"
+                        />
+                      );
+                    })}
                     {NEW_ELECTRICAL_PLAN_POINTS.switches.map((sw) => (
                       <g
                         key={sw.id}
@@ -268,6 +421,40 @@ export default function ElectricalSystemTab() {
                         <circle cx="0" cy="0" r="0.30" fill="#0284C7" stroke="#FFFFFF" strokeWidth="0.06" />
                         <text x="0" y="0.07" fontSize="0.17" fill="#FFFFFF" textAnchor="middle" fontWeight="700">
                           {sw.code}
+                        </text>
+                      </g>
+                    ))}
+                  </g>
+                )}
+
+                {/* 3.5 Automation Sensors (Motion Sensor & Photo-Cell) */}
+                {showLayers.sensors && (
+                  <g>
+                    {(NEW_ELECTRICAL_PLAN_POINTS.sensors || []).map((sn) => (
+                      <g
+                        key={sn.id}
+                        transform={`translate(${sn.x}, ${sn.y})`}
+                        style={{ cursor: 'pointer' }}
+                        onClick={() =>
+                          setSelectedPoint({
+                            badge: sn.id,
+                            title: sn.label,
+                            desc: 'ระบบเปิด-ปิดไฟอัตโนมัติ (มีสวิตช์ Override ที่แผงหน้าบ้าน SW1)'
+                          })
+                        }
+                      >
+                        <rect
+                          x="-0.40"
+                          y="-0.20"
+                          width="0.80"
+                          height="0.40"
+                          rx="0.18"
+                          fill="#0D9488"
+                          stroke="#FFFFFF"
+                          strokeWidth="0.05"
+                        />
+                        <text x="0" y="0.07" fontSize="0.16" fill="#FFFFFF" textAnchor="middle" fontWeight="700">
+                          {sn.code}
                         </text>
                       </g>
                     ))}
@@ -322,7 +509,37 @@ export default function ElectricalSystemTab() {
                   </g>
                 )}
               </MirroredHouseSvgBase>
-            </div>
+                </div>
+
+                {isFullscreen && (
+                  <div className="shrink-0 z-10 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border-t border-stone-200 dark:border-stone-800 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] text-xs">
+                    {selectedPoint ? (
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="px-2 py-0.5 rounded-lg bg-amber-500 text-stone-950 font-black text-[11px] shrink-0">
+                            {selectedPoint.badge}
+                          </span>
+                          <span className="font-bold text-stone-800 dark:text-stone-100 truncate">
+                            {selectedPoint.title} — {selectedPoint.desc}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedPoint(null)}
+                          className="text-[11px] text-stone-500 hover:underline shrink-0 cursor-pointer"
+                        >
+                          ปิด
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="text-[11px] text-stone-500 dark:text-stone-400">
+                        แตะไอคอนปลั๊ก สวิตช์ แอร์ หรือ MDB บนผังเพื่อดูรายละเอียด
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            </dialog>
 
             {/* Selected Marker Callout or Legend */}
             {selectedPoint ? (
@@ -357,7 +574,10 @@ export default function ElectricalSystemTab() {
                     <span className="w-2.5 h-2.5 rounded-xs bg-[#7C3AED] inline-block" /> ปลั๊กกล้อง CCTV (5 จุด)
                   </span>
                   <span className="flex items-center gap-1">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#0284C7] inline-block" /> สวิตช์ไฟ (S/S2)
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#0284C7] inline-block" /> สวิตช์ไฟ (S/S2/3 จุด)
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-[#0D9488] inline-block" /> เซนเซอร์ Auto (MS/Timer)
                   </span>
                   <span className="flex items-center gap-1">
                     <span className="w-2.5 h-2.5 rounded-full bg-[#FDE047] border border-amber-800 inline-block" /> ดาวน์ไลท์/โคมไฟ
@@ -366,6 +586,109 @@ export default function ElectricalSystemTab() {
                 <span>แตะไอคอนบนผังเพื่อดูรายละเอียดความสูงและหน้าที่</span>
               </div>
             )}
+
+            {/* Collapsible Daily-Flow Electrical Plan (07:00-23:00) */}
+            <div className="rounded-2xl border border-sky-200 dark:border-sky-900/70 bg-sky-50/70 dark:bg-sky-950/20 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setIsFlowOpen((prev) => !prev)}
+                aria-expanded={isFlowOpen}
+                className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left text-xs font-bold text-sky-900 dark:text-sky-200 cursor-pointer"
+              >
+                <span className="flex items-center gap-1.5">
+                  <Clock className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
+                  <span>
+                    แผนระบบไฟตามเส้นทางชีวิตประจำวัน (07.00–23.00 น. • สวิตช์ 3 จุด, Coffee Bar &amp; Motion Sensor)
+                  </span>
+                </span>
+                {isFlowOpen ? (
+                  <ChevronUp className="w-4 h-4 shrink-0" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 shrink-0" />
+                )}
+              </button>
+
+              {isFlowOpen && (
+                <div className="px-3.5 pb-3 pt-1 space-y-2 border-t border-sky-200/70 dark:border-sky-900/50">
+                  {DAILY_FLOW_ELECTRICAL_PLAN.map((flow) => (
+                    <div
+                      key={flow.id}
+                      className="p-2.5 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-xs space-y-1"
+                    >
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300">
+                          {flow.time}
+                        </span>
+                        <span className="font-bold text-stone-900 dark:text-stone-100">{flow.activity}</span>
+                      </div>
+                      <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                        เส้นทาง: {flow.route}
+                      </p>
+                      <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                        {flow.electricalSetup}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Collapsible Architectural Conflict Audit */}
+            <div className="rounded-2xl border border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/20 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setIsAuditOpen((prev) => !prev)}
+                aria-expanded={isAuditOpen}
+                className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left text-xs font-bold text-rose-900 dark:text-rose-200 cursor-pointer"
+              >
+                <span className="flex items-center gap-1.5">
+                  <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                  <span>
+                    จุดตรวจสอบตำแหน่งไฟที่ชนแบบปัจจุบัน ({ELECTRICAL_CONFLICT_ALERTS.length} จุด — ปรับตำแหน่งบนผังแล้ว)
+                  </span>
+                </span>
+                {isAuditOpen ? (
+                  <ChevronUp className="w-4 h-4 shrink-0" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 shrink-0" />
+                )}
+              </button>
+
+              {isAuditOpen && (
+                <div className="px-3.5 pb-3 pt-1 space-y-2 border-t border-rose-200/70 dark:border-rose-900/50">
+                  {ELECTRICAL_CONFLICT_ALERTS.map((item) => (
+                    <div
+                      key={item.id}
+                      className="p-2.5 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-xs space-y-1"
+                    >
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            item.severity === 'critical'
+                              ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300'
+                              : 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+                          }`}
+                        >
+                          {item.severity === 'critical' ? 'ชนแบบ/ต้องย้าย' : 'ข้อควรระวังหน้างาน'}
+                        </span>
+                        <span className="text-[11px] font-bold text-stone-500 dark:text-stone-400">
+                          {item.room}
+                        </span>
+                      </div>
+                      <div className="font-bold text-stone-900 dark:text-stone-100">{item.title}</div>
+                      <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                        <strong className="text-rose-700 dark:text-rose-400">ปัญหา: </strong>
+                        {item.issue}
+                      </p>
+                      <p className="text-[11px] text-emerald-800 dark:text-emerald-300 leading-relaxed">
+                        <strong>แนวทางแก้ไขบนผัง: </strong>
+                        {item.solution}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

@@ -240,3 +240,40 @@ html.dark .floorplan-2d-root {
     overflow: visible !important;
   }
 }
+
+/* Top-Layer Fullscreen Dialog (escapes parent transforms & traps background scroll) */
+.fs-dialog:not([open]) {
+  display: block;
+  position: relative;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+}
+
+.fs-dialog:modal {
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: 100vw;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overscroll-behavior: contain;
+  overflow: hidden;
+}
+
+.fs-dialog::backdrop {
+  background: rgba(12, 10, 9, 0.92);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}

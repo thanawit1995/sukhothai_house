@@ -1,17 +1,20 @@
 import React, { useState, useRef, lazy, Suspense } from 'react';
-import { ZoomIn, FileText } from 'lucide-react';
+import { ZoomIn, FileText, Zap, Video } from 'lucide-react';
 import BottomSheet from '../components/BottomSheet';
 import ImageViewerModal from '../components/ImageViewerModal';
 import House2DFloorPlan from '../components/House2DFloorPlan';
 const House3DScene = lazy(() => import('../components/House3DScene'));
+const ElectricalSystemTab = lazy(() => import('../components/ElectricalSystemTab'));
+const CctvInternetTab = lazy(() => import('../components/CctvInternetTab'));
 import { NEW_PLAN_ROOMS } from '../data/housePlanData';
 
-const VALID_SUB_TABS = ['floorplan', 'model3d', 'blueprints'];
+const VALID_SUB_TABS = ['floorplan', 'model3d', 'blueprints', 'systems'];
 
 const SUB_TABS = [
   { id: 'floorplan', label: 'Floor plan' },
   { id: 'model3d', label: 'Model 3D' },
-  { id: 'blueprints', label: 'แบบขออนุญาต' }
+  { id: 'blueprints', label: 'แบบขออนุญาต' },
+  { id: 'systems', label: 'งานระบบ' }
 ];
 
 const ROOM_NOTE_ALIASES = {
@@ -210,6 +213,7 @@ export default function HouseBlueprintPage({
   };
 
   const [bpCategory, setBpCategory] = useState('all');
+  const [systemSubMode, setSystemSubMode] = useState('electrical'); // 'electrical' | 'cctv'
   const [activeItem, setActiveItem] = useState(null);
   const [viewingImage, setViewingImage] = useState(null);
 
@@ -250,11 +254,11 @@ export default function HouseBlueprintPage({
         isWide ? 'w-full pb-10' : 'pb-24 max-w-md sm:max-w-2xl md:max-w-3xl mx-auto px-3 pt-2.5'
       }`}
     >
-      {/* Clean Single-Row 3-Tab Segmented Control */}
+      {/* Clean Single-Row 4-Tab Segmented Control */}
       <div
         role="tablist"
         aria-label="โหมดผังบ้าน"
-        className="grid grid-cols-3 gap-1 p-1 bg-stone-200/70 dark:bg-stone-900 rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-xs"
+        className="grid grid-cols-4 gap-1 p-1 bg-stone-200/70 dark:bg-stone-900 rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-xs"
         data-no-tab-swipe="true"
       >
         {SUB_TABS.map((tab, idx) => {
@@ -272,7 +276,7 @@ export default function HouseBlueprintPage({
               tabIndex={isSelected ? 0 : -1}
               onClick={() => setSubTab(tab.id)}
               onKeyDown={(e) => handleSubTabKeyDown(e, idx)}
-              className={`px-2 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all border-b-2 text-center cursor-pointer ${
+              className={`px-1 sm:px-2 py-2 rounded-xl text-[11px] sm:text-xs font-bold whitespace-nowrap transition-all border-b-2 text-center cursor-pointer ${
                 isSelected
                   ? 'bg-white dark:bg-stone-800 text-stone-950 dark:text-amber-300 border-[#8B6F4E] dark:border-amber-400 shadow-xs'
                   : 'text-stone-600 dark:text-stone-400 border-transparent hover:text-stone-900 dark:hover:text-stone-200'
@@ -334,6 +338,56 @@ export default function HouseBlueprintPage({
               />
             </Suspense>
           </div>
+        </div>
+      )}
+
+      {/* ================= TAB 4: SYSTEMS (ELECTRICAL & CCTV) ================= */}
+      {subTab === 'systems' && (
+        <div
+          role="tabpanel"
+          aria-labelledby="house-mode-tab-systems"
+          className="space-y-3 animate-fade-in"
+        >
+          <div className="grid grid-cols-2 gap-1.5 p-1 bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 shadow-xs">
+            <button
+              type="button"
+              onClick={() => setSystemSubMode('electrical')}
+              className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                systemSubMode === 'electrical'
+                  ? 'bg-amber-500 text-stone-950 shadow-xs'
+                  : 'text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
+              }`}
+            >
+              <Zap className="w-3.5 h-3.5" />
+              <span>⚡ ระบบไฟ</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSystemSubMode('cctv')}
+              className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                systemSubMode === 'cctv'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
+              }`}
+            >
+              <Video className="w-3.5 h-3.5" />
+              <span>📹 CCTV &amp; เน็ต</span>
+            </button>
+          </div>
+
+          <Suspense
+            fallback={
+              <div className="p-8 text-center text-xs font-bold text-stone-500 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800">
+                กำลังโหลดข้อมูลงานระบบ...
+              </div>
+            }
+          >
+            {systemSubMode === 'electrical' ? (
+              <ElectricalSystemTab />
+            ) : (
+              <CctvInternetTab isWide={isWide} />
+            )}
+          </Suspense>
         </div>
       )}
 
@@ -413,6 +467,56 @@ export default function HouseBlueprintPage({
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* ================= TAB 4: SYSTEMS (ELECTRICAL & CCTV) ================= */}
+      {subTab === 'systems' && (
+        <div
+          role="tabpanel"
+          aria-labelledby="house-mode-tab-systems"
+          className="space-y-3 animate-fade-in"
+        >
+          <div className="grid grid-cols-2 gap-1.5 p-1 bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 shadow-xs">
+            <button
+              type="button"
+              onClick={() => setSystemSubMode('electrical')}
+              className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                systemSubMode === 'electrical'
+                  ? 'bg-amber-500 text-stone-950 shadow-xs'
+                  : 'text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
+              }`}
+            >
+              <Zap className="w-3.5 h-3.5" />
+              <span>⚡ ระบบไฟ</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSystemSubMode('cctv')}
+              className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                systemSubMode === 'cctv'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
+              }`}
+            >
+              <Video className="w-3.5 h-3.5" />
+              <span>📹 CCTV &amp; เน็ต</span>
+            </button>
+          </div>
+
+          <Suspense
+            fallback={
+              <div className="p-8 text-center text-xs font-bold text-stone-500 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800">
+                กำลังโหลดข้อมูลงานระบบ...
+              </div>
+            }
+          >
+            {systemSubMode === 'electrical' ? (
+              <ElectricalSystemTab />
+            ) : (
+              <CctvInternetTab isWide={isWide} />
+            )}
+          </Suspense>
         </div>
       )}
 

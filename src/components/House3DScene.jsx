@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Maximize2, Minimize2, Focus } from 'lucide-react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -249,6 +250,7 @@ export default function House3DScene({
   showPeople = true,
   heightClass = 'h-[360px] sm:h-[500px]'
 }) {
+  const dialogRef = useRef(null);
   const containerRef = useRef(null);
   const sceneRef = useRef(null);
   const camera3DRef = useRef(null);
@@ -259,19 +261,43 @@ export default function House3DScene({
   const wallsGroupRef = useRef(null);
   const dynamicGroupRef = useRef(null);
   const rafRef = useRef(null);
+  const usedNativeFsRef = useRef(false);
+  const isFullscreenRef = useRef(false);
+  const prevLandscapeRef = useRef(
+    typeof window !== 'undefined' ? window.innerWidth > window.innerHeight : true
+  );
 
-  const [localShowRoof, setLocalShowRoof] = useState(showRoof);
+  const [roofOverride, setRoofOverride] = useState(null);
+  const localShowRoof = roofOverride ?? showRoof;
   const [showWalls, setShowWalls] = useState(true);
   const [dragMode, setDragMode] = useState('orbit'); // 'orbit' | 'pan'
-
-  useEffect(() => {
-    setLocalShowRoof(showRoof);
-  }, [showRoof]);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const povRef = useRef(povMode);
   useEffect(() => {
     povRef.current = povMode;
   }, [povMode]);
+
+  const fitCameraToViewport = useCallback((cw, ch) => {
+    const cam3D = camera3DRef.current;
+    const controls = controlsRef.current;
+    if (!cam3D || !controls || cw <= 0 || ch <= 0) return;
+
+    const R = 9.8;
+    const vFovRad = THREE.MathUtils.degToRad(44);
+    const aspect = Math.max(0.35, cw / ch);
+    const dV = R / Math.sin(vFovRad / 2);
+    const hFovHalf = Math.atan(Math.tan(vFovRad / 2) * aspect);
+    const dH = R / Math.sin(hFovHalf);
+    const fitDist = THREE.MathUtils.clamp(Math.max(dV, dH) * 1.04, 18, 56);
+
+    const viewDir = new THREE.Vector3(0.457, 0.524, -0.719).normalize();
+    controls.target.set(10.5, 1.0, 7.0);
+    cam3D.aspect = cw / ch;
+    cam3D.updateProjectionMatrix();
+    cam3D.position.copy(controls.target).addScaledVector(viewDir, fitDist);
+    controls.update();
+  }, []);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -1012,14 +1038,14 @@ export default function House3DScene({
     controls.panSpeed = 1.15;
     controls.rotateSpeed = 0.85;
     controls.zoomSpeed = 1.1;
-    controls.minDistance = 2.5;
-    controls.maxDistance = 52;
+    controls.minDistance = 2.0;
+    controls.maxDistance = 68;
     controls.maxPolarAngle = Math.PI / 2 - 0.03;
-    controls.target.set(10.5, 0.9, 6.8);
     controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
     controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
-    controls.update();
     controlsRef.current = controls;
+    fitCameraToViewport(w, h);
+    prevLandscapeRef.current = w > h;
 
     const onControlsChange = () => {
       controls.target.x = THREE.MathUtils.clamp(controls.target.x, -6, 32);
@@ -1036,6 +1062,11 @@ export default function House3DScene({
         camera3DRef.current.aspect = cw / ch;
         camera3DRef.current.updateProjectionMatrix();
         rendererRef.current.setSize(cw, ch);
+        const isLandscapeNow = cw > ch;
+        if (isFullscreenRef.current && isLandscapeNow !== prevLandscapeRef.current) {
+          fitCameraToViewport(cw, ch);
+        }
+        prevLandscapeRef.current = isLandscapeNow;
       }
     });
     resizeObserver.observe(container);
@@ -1069,6 +1100,20 @@ export default function House3DScene({
       renderer.dispose();
       sceneRef.current = null;
     };
+  }, [fitCameraToViewport]);
+
+  // Sync native Fullscreen API exit (e.g., Esc key) back to <dialog>
+  useEffect(() => {
+    const onFsChange = () => {
+      if (usedNativeFsRef.current && !document.fullscreenElement) {
+        usedNativeFsRef.current = false;
+        if (dialogRef.current?.open) {
+          dialogRef.current.close();
+        }
+      }
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
   // Sync OrbitControls Drag Mode (Rotate vs Pan) & POV Mode
@@ -1265,93 +1310,200 @@ export default function House3DScene({
     const controls = controlsRef.current;
     if (povMode || !cam3D || !controls) return;
     const offset = cam3D.position.clone().sub(controls.target);
-    const nextDist = THREE.MathUtils.clamp(offset.length() * scaleFactor, 2.5, 52);
+    const nextDist = THREE.MathUtils.clamp(offset.length() * scaleFactor, 2.0, 68);
     offset.setLength(nextDist);
     cam3D.position.copy(controls.target).add(offset);
     controls.update();
   };
 
   const handleResetOrbit = () => {
-    const cam3D = camera3DRef.current;
-    const controls = controlsRef.current;
-    if (!cam3D || !controls) return;
-    controls.target.set(10.5, 0.9, 6.8);
-    cam3D.position.set(21.5, 13.5, -10.5);
+    const container = containerRef.current;
+    if (!container) return;
     setDragMode('orbit');
-    controls.update();
+    fitCameraToViewport(container.clientWidth || 640, container.clientHeight || 420);
+  };
+
+  const syncSizeAndFit = useCallback(() => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const container = containerRef.current;
+        if (!container || !rendererRef.current) return;
+        const cw = container.clientWidth;
+        const ch = container.clientHeight;
+        if (cw > 0 && ch > 0) {
+          rendererRef.current.setSize(cw, ch);
+          prevLandscapeRef.current = cw > ch;
+          fitCameraToViewport(cw, ch);
+        }
+      });
+    });
+  }, [fitCameraToViewport]);
+
+  const enterFullscreen = () => {
+    const dlg = dialogRef.current;
+    if (!dlg) return;
+    if (!dlg.open) {
+      dlg.showModal();
+    }
+    setIsFullscreen(true);
+    isFullscreenRef.current = true;
+    const req = dlg.requestFullscreen?.();
+    if (req && typeof req.then === 'function') {
+      req
+        .then(() => {
+          usedNativeFsRef.current = true;
+        })
+        .catch(() => {});
+    }
+    syncSizeAndFit();
+  };
+
+  const exitFullscreen = () => {
+    if (document.fullscreenElement === dialogRef.current) {
+      document.exitFullscreen?.().catch(() => {});
+    }
+    usedNativeFsRef.current = false;
+    if (dialogRef.current?.open) {
+      dialogRef.current.close();
+    }
+  };
+
+  const handleDialogClose = () => {
+    setIsFullscreen(false);
+    isFullscreenRef.current = false;
+    if (document.fullscreenElement === dialogRef.current) {
+      document.exitFullscreen?.().catch(() => {});
+    }
+    usedNativeFsRef.current = false;
+    syncSizeAndFit();
   };
 
   return (
-    <div className="relative w-full" data-no-tab-swipe="true">
+    <dialog
+      ref={dialogRef}
+      className="fs-dialog"
+      onClose={handleDialogClose}
+      aria-label="โมเดลบ้าน 3D"
+    >
       <div
-        ref={containerRef}
-        className={`w-full ${heightClass} rounded-2xl overflow-hidden bg-[#DCEBF7] ${
-          dragMode === 'pan' ? 'cursor-move' : 'cursor-grab active:cursor-grabbing'
+        className={`relative w-full ${
+          isFullscreen ? 'flex-1 h-full bg-[#DCEBF7] flex flex-col' : ''
         }`}
-      />
-      {!povMode && (
-        <div className="absolute bottom-2.5 right-2.5 left-2.5 sm:left-auto flex flex-wrap items-center justify-end gap-1 bg-stone-900/75 text-white px-2 py-1.5 rounded-xl backdrop-blur-xs text-[11px] font-bold">
-          <button
-            type="button"
-            onClick={() => setDragMode((prev) => (prev === 'orbit' ? 'pan' : 'orbit'))}
-            className={`px-2 py-0.5 rounded-lg transition-colors ${
-              dragMode === 'pan' ? 'bg-amber-500 text-stone-950' : 'hover:bg-white/20 text-white'
+        data-no-tab-swipe="true"
+      >
+        <div
+          ref={containerRef}
+          className={`w-full ${
+            isFullscreen ? 'flex-1 h-full rounded-none' : `${heightClass} rounded-2xl`
+          } overflow-hidden bg-[#DCEBF7] ${
+            dragMode === 'pan' ? 'cursor-move' : 'cursor-grab active:cursor-grabbing'
+          }`}
+        />
+
+        {/* Top Fullscreen Bar / Inline Fullscreen Trigger */}
+        {isFullscreen ? (
+          <div className="absolute top-0 inset-x-0 z-10 flex items-center justify-between gap-2 pt-[max(0.75rem,env(safe-area-inset-top))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pointer-events-none">
+            <span className="px-3 py-1.5 rounded-xl bg-stone-900/75 text-white text-xs font-bold backdrop-blur-xs shadow-sm pointer-events-auto">
+              Model 3D • 1 นิ้วหมุน • 2 นิ้วซูม/เลื่อน
+            </span>
+            <button
+              type="button"
+              onClick={exitFullscreen}
+              className="px-3 py-1.5 rounded-xl bg-stone-900/85 hover:bg-stone-900 text-white text-xs font-bold backdrop-blur-xs shadow-md flex items-center gap-1.5 cursor-pointer pointer-events-auto"
+              aria-label="ปิดเต็มจอ"
+            >
+              <Minimize2 className="w-3.5 h-3.5" />
+              <span>ปิดเต็มจอ</span>
+            </button>
+          </div>
+        ) : (
+          !povMode && (
+            <button
+              type="button"
+              onClick={enterFullscreen}
+              className="absolute top-2.5 right-2.5 z-10 px-2.5 py-1.5 rounded-xl bg-stone-900/75 hover:bg-stone-900 text-white text-[11px] font-bold backdrop-blur-xs shadow-sm flex items-center gap-1 cursor-pointer transition-colors"
+              aria-label="เปิดเต็มจอ"
+              title="ดูโมเดล 3D เต็มจอ"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+              <span>เต็มจอ</span>
+            </button>
+          )
+        )}
+
+        {!povMode && (
+          <div
+            className={`absolute right-2.5 left-2.5 sm:left-auto flex flex-wrap items-center justify-end gap-1 bg-stone-900/75 text-white px-2 py-1.5 rounded-xl backdrop-blur-xs text-[11px] font-bold ${
+              isFullscreen
+                ? 'bottom-[max(0.75rem,env(safe-area-inset-bottom))] mr-[env(safe-area-inset-right,0px)] ml-[env(safe-area-inset-left,0px)]'
+                : 'bottom-2.5'
             }`}
-            title={
-              dragMode === 'orbit'
-                ? 'สลับเป็นโหมดเลื่อนฉากด้วย 1 นิ้ว (หรือคลิกขวา/2 นิ้วเพื่อเลื่อน)'
-                : 'สลับกลับเป็นโหมดหมุนกล้อง'
-            }
           >
-            {dragMode === 'orbit' ? '🔄 หมุน' : '✋ เลื่อนฉาก'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setLocalShowRoof((prev) => !prev)}
-            className={`px-2 py-0.5 rounded-lg transition-colors ${
-              localShowRoof ? 'hover:bg-white/20 text-white' : 'bg-amber-500 text-stone-950'
-            }`}
-            title={localShowRoof ? 'ปิดหลังคาเพื่อดูผังภายใน' : 'เปิดหลังคา'}
-          >
-            {localShowRoof ? '🏠 ปิดหลังคา' : '🏠 เปิดหลังคา'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowWalls((prev) => !prev)}
-            className={`px-2 py-0.5 rounded-lg transition-colors ${
-              showWalls ? 'hover:bg-white/20 text-white' : 'bg-amber-500 text-stone-950'
-            }`}
-            title={showWalls ? 'ซ่อนผนังทั้งหมดเพื่อดูเฟอร์นิเจอร์และผังพื้น' : 'แสดงผนัง'}
-          >
-            {showWalls ? '🧱 ซ่อนผนัง' : '🧱 แสดงผนัง'}
-          </button>
-          <span className="opacity-30 hidden sm:inline">|</span>
-          <button
-            type="button"
-            onClick={() => handleZoom(0.82)}
-            className="px-2 py-0.5 rounded-lg hover:bg-white/20"
-            title="ซูมเข้า"
-          >
-            ＋
-          </button>
-          <button
-            type="button"
-            onClick={() => handleZoom(1.22)}
-            className="px-2 py-0.5 rounded-lg hover:bg-white/20"
-            title="ซูมออก"
-          >
-            －
-          </button>
-          <button
-            type="button"
-            onClick={handleResetOrbit}
-            className="px-2 py-0.5 rounded-lg hover:bg-white/20 text-amber-300"
-            title="รีเซ็ตมุมกล้อง 3D"
-          >
-            รีเซ็ตมุม
-          </button>
-        </div>
-      )}
-    </div>
+            <button
+              type="button"
+              onClick={() => setDragMode((prev) => (prev === 'orbit' ? 'pan' : 'orbit'))}
+              className={`px-2 py-0.5 rounded-lg transition-colors cursor-pointer ${
+                dragMode === 'pan' ? 'bg-amber-500 text-stone-950' : 'hover:bg-white/20 text-white'
+              }`}
+              title={
+                dragMode === 'orbit'
+                  ? 'สลับเป็นโหมดเลื่อนฉากด้วย 1 นิ้ว (หรือคลิกขวา/2 นิ้วเพื่อเลื่อน)'
+                  : 'สลับกลับเป็นโหมดหมุนกล้อง'
+              }
+            >
+              {dragMode === 'orbit' ? '🔄 หมุน' : '✋ เลื่อน'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setRoofOverride((prev) => !(prev ?? showRoof))}
+              className={`px-2 py-0.5 rounded-lg transition-colors cursor-pointer ${
+                localShowRoof ? 'hover:bg-white/20 text-white' : 'bg-amber-500 text-stone-950'
+              }`}
+              title={localShowRoof ? 'ปิดหลังคาเพื่อดูผังภายใน' : 'เปิดหลังคา'}
+            >
+              {localShowRoof ? '🏠 หลังคา' : '🏠 เปิดหลังคา'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowWalls((prev) => !prev)}
+              className={`px-2 py-0.5 rounded-lg transition-colors cursor-pointer ${
+                showWalls ? 'hover:bg-white/20 text-white' : 'bg-amber-500 text-stone-950'
+              }`}
+              title={showWalls ? 'ซ่อนผนังทั้งหมดเพื่อดูเฟอร์นิเจอร์และผังพื้น' : 'แสดงผนัง'}
+            >
+              {showWalls ? '🧱 ผนัง' : '🧱 แสดงผนัง'}
+            </button>
+            <span className="opacity-30 hidden sm:inline">|</span>
+            <button
+              type="button"
+              onClick={() => handleZoom(0.82)}
+              className="px-2 py-0.5 rounded-lg hover:bg-white/20 cursor-pointer"
+              title="ซูมเข้า"
+              aria-label="ซูมเข้า"
+            >
+              ＋
+            </button>
+            <button
+              type="button"
+              onClick={() => handleZoom(1.22)}
+              className="px-2 py-0.5 rounded-lg hover:bg-white/20 cursor-pointer"
+              title="ซูมออก"
+              aria-label="ซูมออก"
+            >
+              －
+            </button>
+            <button
+              type="button"
+              onClick={handleResetOrbit}
+              className="px-2 py-0.5 rounded-lg hover:bg-white/20 text-amber-300 inline-flex items-center gap-1 cursor-pointer"
+              title="ปรับมุมกล้องให้พอดีหน้าจอ"
+            >
+              <Focus className="w-3 h-3" />
+              <span>พอดีจอ</span>
+            </button>
+          </div>
+        )}
+      </div>
+    </dialog>
   );
 }

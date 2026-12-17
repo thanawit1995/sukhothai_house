@@ -110,9 +110,9 @@ export const SOLID_WALLS = [
   { x1: 6.0, y1: 8.7, x2: 6.0, y2: 12.2 },
   // South Rear Exterior Wall (y=12.2, x=2.0..16.0)
   { x1: 2.0, y1: 12.2, x2: 16.0, y2: 12.2 },
-  // Kitchen North Partition (y=10.2, x=6.0..8.2; Glass sliding door x=8.2..9.8)
-  { x1: 6.0, y1: 10.2, x2: 8.2, y2: 10.2 },
-  { x1: 9.8, y1: 10.2, x2: 10.0, y2: 10.2 },
+  // Kitchen North Partition (y=10.2, x=6.0..8.10; Glass sliding door D2 x=8.10..9.95)
+  { x1: 6.0, y1: 10.2, x2: 8.10, y2: 10.2 },
+  { x1: 9.95, y1: 10.2, x2: 10.0, y2: 10.2 },
   // Living / Garage Partition Wall (Starts at y=3.3 — Porch at y=2.0..3.3 is OPEN)
   { x1: 10.0, y1: 3.3, x2: 10.0, y2: 7.7 },
   // Master Bedroom North Wall (y=7.7, x=10.0..16.0)
@@ -130,8 +130,8 @@ export const SOLID_WALLS = [
 
 // Glass Sliding Doors (Transparent to Camera Vision + Low Wi-Fi Attenuation ~1.5 dB)
 export const GLASS_DOORS = [
-  { x1: 6.0, y1: 3.7, x2: 6.0, y2: 6.8 },   // Home Office 4-panel glass sliding door
-  { x1: 8.2, y1: 10.2, x2: 9.8, y2: 10.2 }  // Kitchen Glass Sliding Door
+  { x1: 6.0, y1: 3.7, x2: 6.0, y2: 6.8 },    // Home Office 4-panel glass sliding door
+  { x1: 8.10, y1: 10.2, x2: 9.95, y2: 10.2 } // Kitchen Glass Sliding Door D2 (1.85m)
 ];
 
 // Default Simulated Patrol People (5 Key Security Zones)
