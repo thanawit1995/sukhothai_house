@@ -48,8 +48,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('notes');
   const activeIndex = TABS.indexOf(activeTab);
 
-  // Shared House Sub-Tab ('newplan' | 'cctv' | 'electrical' | 'blueprints')
-  const [houseSubTab, setHouseSubTab] = useState('newplan');
+  // Shared House Sub-Tab ('floorplan' | 'model3d' | 'blueprints')
+  const [houseSubTab, setHouseSubTab] = useState('floorplan');
 
   // Desktop Top Workspace Mode ('dashboard' | 'house_full')
   const [desktopWorkspace, setDesktopWorkspace] = useState('dashboard');
@@ -273,11 +273,6 @@ export default function App() {
     });
   };
 
-  const openDesktopHouseSubTab = (sub) => {
-    setHouseSubTab(sub);
-    setDesktopWorkspace('house_full');
-  };
-
   return (
     <div className="min-h-[100dvh] bg-slate-50/70 dark:bg-stone-950 text-stone-800 dark:text-stone-100 flex flex-col font-sans antialiased selection:bg-amber-200 overflow-x-clip transition-colors duration-200">
       <Header
@@ -315,46 +310,20 @@ export default function App() {
                   : 'text-stone-600 dark:text-stone-400 border-transparent hover:text-stone-900 dark:hover:text-stone-200'
               }`}
             >
-              📊 แดชบอร์ด 3 คอลัมน์ (โน้ต • งาน • การเงิน)
+              📊 แดชบอร์ด (โน้ต • งาน • การเงิน)
             </button>
             <button
               type="button"
               role="tab"
-              aria-selected={desktopWorkspace === 'house_full' && houseSubTab === 'newplan'}
-              onClick={() => openDesktopHouseSubTab('newplan')}
+              aria-selected={desktopWorkspace === 'house_full'}
+              onClick={() => setDesktopWorkspace('house_full')}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border-b-2 ${
-                desktopWorkspace === 'house_full' && ['newplan', 'blueprints'].includes(houseSubTab)
+                desktopWorkspace === 'house_full'
                   ? 'bg-amber-50 dark:bg-stone-800 text-stone-950 dark:text-amber-300 border-[#8B6F4E] dark:border-amber-400 shadow-xs'
                   : 'text-stone-600 dark:text-stone-400 border-transparent hover:text-stone-900 dark:hover:text-stone-200'
               }`}
             >
-              🏡 โหมดผังบ้าน (2D/3D)
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={desktopWorkspace === 'house_full' && houseSubTab === 'cctv'}
-              onClick={() => openDesktopHouseSubTab('cctv')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border-b-2 ${
-                desktopWorkspace === 'house_full' && houseSubTab === 'cctv'
-                  ? 'bg-indigo-50 dark:bg-stone-800 text-indigo-900 dark:text-indigo-300 border-indigo-600 shadow-xs'
-                  : 'text-stone-600 dark:text-stone-400 border-transparent hover:text-stone-900 dark:hover:text-stone-200'
-              }`}
-            >
-              📹 ระบบ CCTV + Internet
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={desktopWorkspace === 'house_full' && houseSubTab === 'electrical'}
-              onClick={() => openDesktopHouseSubTab('electrical')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border-b-2 ${
-                desktopWorkspace === 'house_full' && houseSubTab === 'electrical'
-                  ? 'bg-amber-50 dark:bg-stone-800 text-amber-900 dark:text-amber-300 border-amber-500 shadow-xs'
-                  : 'text-stone-600 dark:text-stone-400 border-transparent hover:text-stone-900 dark:hover:text-stone-200'
-              }`}
-            >
-              ⚡ ระบบไฟฟ้า & ตารางเปรียบเทียบ
+              🏡 ผังบ้าน
             </button>
           </div>
 
@@ -429,7 +398,7 @@ export default function App() {
                         : 'hover:text-stone-900 dark:hover:text-stone-200'
                     }`}
                   >
-                    <span>🏡</span> ผังบ้าน • CCTV • ไฟ
+                    <span>🏡</span> ผังบ้าน
                   </button>
                 </div>
 

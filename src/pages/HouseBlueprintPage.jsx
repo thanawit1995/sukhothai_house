@@ -1,21 +1,35 @@
-import React, { useState, useRef, useEffect, lazy, Suspense } from 'react';
-import {
-  ZoomIn,
-  FileText,
-  Compass,
-  Layers
-} from 'lucide-react';
+import React, { useState, useRef, lazy, Suspense } from 'react';
+import { ZoomIn, FileText } from 'lucide-react';
 import BottomSheet from '../components/BottomSheet';
 import ImageViewerModal from '../components/ImageViewerModal';
 import House2DFloorPlan from '../components/House2DFloorPlan';
-import CctvInternetTab from '../components/CctvInternetTab';
-import ElectricalSystemTab from '../components/ElectricalSystemTab';
 const House3DScene = lazy(() => import('../components/House3DScene'));
-import {
-  NEW_PLAN_ROOMS,
-  RECOMMENDED_CAMERAS,
-  RECOMMENDED_MESH
-} from '../data/housePlanData';
+import { NEW_PLAN_ROOMS } from '../data/housePlanData';
+
+const VALID_SUB_TABS = ['floorplan', 'model3d', 'blueprints'];
+
+const SUB_TABS = [
+  { id: 'floorplan', label: 'Floor plan' },
+  { id: 'model3d', label: 'Model 3D' },
+  { id: 'blueprints', label: 'แบบขออนุญาต' }
+];
+
+const ROOM_NOTE_ALIASES = {
+  room_office: ['room_office', 'room_bed2'],
+  room_bath2: ['room_bath2', 'room_alcove'],
+  room_storage: ['room_storage', 'room_bed1'],
+  room_porch: ['room_porch'],
+  room_living_dining: ['room_living_dining', 'room_living', 'room_dining'],
+  room_kitchen: ['room_kitchen', 'room_laundry'],
+  room_garage: ['room_garage', 'room_carport'],
+  room_master: ['room_master'],
+  room_bath1: ['room_bath1']
+};
+
+function getRoomNotes(roomId, allNotes = []) {
+  const aliases = ROOM_NOTE_ALIASES[roomId] || [roomId];
+  return allNotes.filter((n) => aliases.includes(n.zoneId));
+}
 
 const OFFICIAL_BLUEPRINTS = [
   {
@@ -172,18 +186,15 @@ export default function HouseBlueprintPage({
   externalSubTab = null,
   onExternalSubTabChange = null
 }) {
-  const [internalSubTab, setInternalSubTab] = useState('newplan'); // 'newplan' | 'cctv' | 'electrical' | 'blueprints'
+  const [internalSubTab, setInternalSubTab] = useState('floorplan'); // 'floorplan' | 'model3d' | 'blueprints'
   const rawSubTab = externalSubTab || internalSubTab;
-  const subTab = rawSubTab === 'house3d' ? 'newplan' : rawSubTab;
+  const subTab = VALID_SUB_TABS.includes(rawSubTab) ? rawSubTab : 'floorplan';
   const setSubTab = (next) => {
     setInternalSubTab(next);
     if (onExternalSubTabChange) onExternalSubTabChange(next);
   };
 
-  // Sub-mode inside 'newplan'
-  const [planDisplayMode, setPlanDisplayMode] = useState('2d'); // '2d' | '3d' | 'split'
   const [selectedRoomId, setSelectedRoomId] = useState('room_living_dining');
-  const [showCctvPreviewOnPlan, setShowCctvPreviewOnPlan] = useState(false);
 
   const handleSelect2DRoom = (roomId2D) => {
     const roomMap = {
@@ -202,22 +213,22 @@ export default function HouseBlueprintPage({
   const [activeItem, setActiveItem] = useState(null);
   const [viewingImage, setViewingImage] = useState(null);
 
-  const tabListRef = useRef(null);
   const tabRefs = useRef({});
-  const isFirstTabRender = useRef(true);
 
-  useEffect(() => {
-    if (isFirstTabRender.current) {
-      isFirstTabRender.current = false;
-      return;
+  const handleSubTabKeyDown = (e, idx) => {
+    let nextIdx = null;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % SUB_TABS.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + SUB_TABS.length) % SUB_TABS.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = SUB_TABS.length - 1;
+
+    if (nextIdx !== null) {
+      e.preventDefault();
+      const nextTab = SUB_TABS[nextIdx];
+      setSubTab(nextTab.id);
+      tabRefs.current[nextTab.id]?.focus();
     }
-    const container = tabListRef.current;
-    const activeBtn = tabRefs.current[subTab];
-    if (container && activeBtn) {
-      const targetLeft = activeBtn.offsetLeft - container.clientWidth / 2 + activeBtn.clientWidth / 2;
-      container.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
-    }
-  }, [subTab]);
+  };
 
   const openRoomDetailSheet = (room) => {
     setSelectedRoomId(room.id);
@@ -231,31 +242,22 @@ export default function HouseBlueprintPage({
     });
   };
 
-  const selectedRoom = NEW_PLAN_ROOMS.find((r) => r.id === selectedRoomId) || NEW_PLAN_ROOMS[0];
-  const currentNotes = activeItem ? notes.filter((n) => n.zoneId === activeItem.id) : [];
-
-  const SUB_TABS = [
-    { id: 'newplan', label: '🏡 ผังบ้าน (2D/3D)' },
-    { id: 'cctv', label: '📹 ระบบ CCTV + Internet' },
-    { id: 'electrical', label: '⚡ ระบบไฟฟ้า' },
-    { id: 'blueprints', label: '📐 แบบขออนุญาตเดิม' }
-  ];
+  const currentNotes = activeItem ? getRoomNotes(activeItem.id, notes) : [];
 
   return (
     <div
-      className={`space-y-4 ${
-        isWide ? 'w-full pb-10' : 'pb-24 max-w-md sm:max-w-2xl md:max-w-3xl mx-auto px-3.5 pt-3'
+      className={`space-y-3 ${
+        isWide ? 'w-full pb-10' : 'pb-24 max-w-md sm:max-w-2xl md:max-w-3xl mx-auto px-3 pt-2.5'
       }`}
     >
-      {/* Accessible Single-Row Scrollable Tab Bar */}
+      {/* Clean Single-Row 3-Tab Segmented Control */}
       <div
-        ref={tabListRef}
         role="tablist"
-        aria-label="โหมดผังบ้านและงานระบบ"
-        className="flex items-center gap-1 overflow-x-auto no-scrollbar p-1.5 bg-amber-100/70 dark:bg-stone-900 rounded-2xl border border-amber-200/60 dark:border-stone-800 shadow-xs"
+        aria-label="โหมดผังบ้าน"
+        className="grid grid-cols-3 gap-1 p-1 bg-stone-200/70 dark:bg-stone-900 rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-xs"
         data-no-tab-swipe="true"
       >
-        {SUB_TABS.map((tab) => {
+        {SUB_TABS.map((tab, idx) => {
           const isSelected = subTab === tab.id;
           return (
             <button
@@ -267,8 +269,10 @@ export default function HouseBlueprintPage({
               role="tab"
               id={`house-mode-tab-${tab.id}`}
               aria-selected={isSelected}
+              tabIndex={isSelected ? 0 : -1}
               onClick={() => setSubTab(tab.id)}
-              className={`flex-none px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all border-b-2 ${
+              onKeyDown={(e) => handleSubTabKeyDown(e, idx)}
+              className={`px-2 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all border-b-2 text-center cursor-pointer ${
                 isSelected
                   ? 'bg-white dark:bg-stone-800 text-stone-950 dark:text-amber-300 border-[#8B6F4E] dark:border-amber-400 shadow-xs'
                   : 'text-stone-600 dark:text-stone-400 border-transparent hover:text-stone-900 dark:hover:text-stone-200'
@@ -280,269 +284,69 @@ export default function HouseBlueprintPage({
         })}
       </div>
 
-      {/* ================= TAB 1: NEW MIRRORED HOUSE PLAN (2D / 3D) ================= */}
-      {subTab === 'newplan' && (
+      {/* ================= TAB 1: FLOOR PLAN (2D) ================= */}
+      {subTab === 'floorplan' && (
         <div
           role="tabpanel"
-          aria-labelledby="house-mode-tab-newplan"
-          className="space-y-4 animate-fade-in"
+          aria-labelledby="house-mode-tab-floorplan"
+          className="animate-fade-in"
         >
-          {/* Plot & Orientation Header Card */}
-          <div className="bg-gradient-to-r from-[#8B6F4E] to-[#6E563B] text-white p-4 rounded-3xl shadow-sm space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-200">
-                <Compass className="w-3.5 h-3.5" />
-                <span>ผังบ้านใหม่ Modern Japandi (Mirrored • หน้าบ้านหันทิศเหนือ)</span>
-              </div>
-              <span className="text-[10px] bg-white/20 px-2.5 py-0.5 rounded-full font-bold">
-                ที่ดิน 26.22 × 14.45 ม. (~95 ตร.ว.)
-              </span>
+          <House2DFloorPlan
+            isWide={isWide}
+            selectedRoomId={selectedRoomId}
+            rooms={NEW_PLAN_ROOMS}
+            notes={notes}
+            getRoomNotes={getRoomNotes}
+            onSelectRoom={handleSelect2DRoom}
+            onOpenRoomNotes={openRoomDetailSheet}
+            onViewImage={(src, alt) => setViewingImage({ src, alt })}
+          />
+        </div>
+      )}
+
+      {/* ================= TAB 2: MODEL 3D ================= */}
+      {subTab === 'model3d' && (
+        <div
+          role="tabpanel"
+          aria-labelledby="house-mode-tab-model3d"
+          className="space-y-2 animate-fade-in"
+        >
+          <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-2.5 shadow-xs space-y-2">
+            <div className="px-1.5 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+              1 นิ้วหมุน • 2 นิ้วซูม/เลื่อน • กดเปิด/ปิดหลังคาและผนังได้
             </div>
-            <h3 className="text-sm sm:text-base font-black">
-              ตัวบ้าน 14.00 × 10.20 ม. ชิดฝั่งตะวันตก + สวนฝั่งตะวันออกกว้าง 10.03 ม. (~140 ตร.ม.)
-            </h3>
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <p className="text-[11px] text-amber-100 leading-relaxed">
-                ระยะร่นตะวันตก 2.00 ม. (ติดบ้านเฟส 8 ช่วยบังแดดบ่าย) • ห้องนอนใหญ่ & โรงรถอยู่ฝั่งตะวันออกรับแดดเช้าวิวสวน • ประตูรั้วเลื่อนบานเดี่ยว 6.00 ม.
-              </p>
-
-              {/* View Mode Switcher */}
-              <div className="flex items-center gap-1 bg-black/25 p-1 rounded-xl text-xs font-bold">
-                <button
-                  type="button"
-                  onClick={() => setPlanDisplayMode('2d')}
-                  className={`px-2.5 py-1 rounded-lg transition-all ${
-                    planDisplayMode === '2d' ? 'bg-white text-stone-900' : 'text-amber-100 hover:text-white'
-                  }`}
-                >
-                  ผัง 2D
-                </button>
-                {isWide && (
-                  <button
-                    type="button"
-                    onClick={() => setPlanDisplayMode('split')}
-                    className={`px-2.5 py-1 rounded-lg transition-all ${
-                      planDisplayMode === 'split' ? 'bg-white text-stone-900' : 'text-amber-100 hover:text-white'
-                    }`}
-                  >
-                    คู่ขนาน 2D+3D
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setPlanDisplayMode('3d')}
-                  className={`px-2.5 py-1 rounded-lg transition-all ${
-                    planDisplayMode === '3d' ? 'bg-white text-stone-900' : 'text-amber-100 hover:text-white'
-                  }`}
-                >
-                  โมเดล 3D
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Interactive Controls Bar for 3D Overlay & System Shortcuts */}
-          {(planDisplayMode === '3d' || planDisplayMode === 'split') && (
-            <div className="bg-white dark:bg-stone-900 p-3 rounded-3xl border border-stone-200 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2 text-xs shadow-xs">
-              <label className="flex items-center gap-1.5 cursor-pointer select-none text-stone-600 dark:text-stone-300 font-medium px-2">
-                <input
-                  type="checkbox"
-                  checked={showCctvPreviewOnPlan}
-                  onChange={(e) => setShowCctvPreviewOnPlan(e.target.checked)}
-                  className="rounded accent-[#8B6F4E]"
-                />
-                <span>แสดงตำแหน่ง Router/Mesh &amp; กล้อง 6 จุดบนโมเดล 3D</span>
-              </label>
-
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setSubTab('cctv')}
-                  className="px-2.5 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] hover:underline"
-                >
-                  ไปหน้าจำลอง CCTV ➔
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSubTab('electrical')}
-                  className="px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold text-[11px] hover:underline"
-                >
-                  ไปหน้าตารางระบบไฟ ➔
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* 2D / 3D Floor Plan Viewport */}
-          <div className={planDisplayMode === 'split' ? 'grid grid-cols-1 xl:grid-cols-2 gap-4' : 'space-y-4'}>
-            {(planDisplayMode === '2d' || planDisplayMode === 'split') && (
-              <House2DFloorPlan
-                compact={planDisplayMode === 'split' || !isWide}
-                onSelectRoom={handleSelect2DRoom}
+            <Suspense
+              fallback={
+                <div className="h-[380px] flex items-center justify-center text-xs font-bold text-stone-500">
+                  กำลังโหลดโมเดลบ้าน 3D...
+                </div>
+              }
+            >
+              <House3DScene
+                cameras={[]}
+                meshNodes={[]}
+                showFOV={false}
+                showMesh={false}
+                showConduits={false}
+                showPower={false}
+                showPeople={false}
+                heightClass={isWide ? 'h-[560px]' : 'h-[420px]'}
               />
-            )}
-
-            {(planDisplayMode === '3d' || planDisplayMode === 'split') && (
-              <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-2.5 shadow-xs space-y-2">
-                <div className="flex items-center justify-between px-1.5 text-[11px]">
-                  <span className="font-bold text-stone-700 dark:text-stone-200">
-                    🏠 โมเดล 3D Modern Japandi (1 นิ้วหมุน • 2 นิ้วเลื่อน/ซูม • หรือกดปุ่ม ✋ เลื่อนฉาก)
-                  </span>
-                  <span className="text-stone-400">กดปิดหลังคา / ซ่อนผนังได้</span>
-                </div>
-                <Suspense
-                  fallback={
-                    <div className="h-[340px] flex items-center justify-center text-xs font-bold text-stone-500">
-                      กำลังโหลดโมเดลบ้าน 3D...
-                    </div>
-                  }
-                >
-                  <House3DScene
-                    cameras={showCctvPreviewOnPlan ? RECOMMENDED_CAMERAS : []}
-                    meshNodes={showCctvPreviewOnPlan ? RECOMMENDED_MESH : []}
-                    showFOV={false}
-                    showMesh={showCctvPreviewOnPlan}
-                    showConduits={showCctvPreviewOnPlan}
-                    showPower={false}
-                    showPeople={false}
-                    heightClass={isWide ? 'h-[470px]' : 'h-[340px]'}
-                  />
-                </Suspense>
-              </div>
-            )}
-          </div>
-
-          {/* Selected Room Detail Spotlight + All Rooms Grid */}
-          {selectedRoom && (
-            <div className="bg-amber-50/80 dark:bg-stone-900 rounded-3xl border border-amber-200 dark:border-stone-800 p-4 shadow-xs space-y-3">
-              <div className="flex flex-col sm:flex-row gap-3.5 items-start">
-                {selectedRoom.image && (
-                  <button
-                    type="button"
-                    onClick={() => setViewingImage({ src: selectedRoom.image, alt: selectedRoom.name })}
-                    className="w-full sm:w-44 h-32 sm:h-28 rounded-2xl overflow-hidden border border-amber-200/80 dark:border-stone-700 bg-stone-100 dark:bg-stone-950 shrink-0 relative group cursor-pointer shadow-xs"
-                    title="แตะเพื่อขยายดูรูปห้อง"
-                  >
-                    <img
-                      src={selectedRoom.image}
-                      alt={selectedRoom.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                    <span className="absolute bottom-1.5 right-1.5 text-[10px] bg-black/65 text-white px-2 py-0.5 rounded-full flex items-center gap-1 font-bold">
-                      <ZoomIn className="w-3 h-3" /> ขยายดู
-                    </span>
-                  </button>
-                )}
-
-                <div className="flex-1 min-w-0 space-y-2 w-full">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-stone-950 mr-2">
-                        {selectedRoom.badge}
-                      </span>
-                      <span className="text-[11px] text-stone-500 dark:text-stone-400 font-semibold">
-                        {selectedRoom.zone} • {selectedRoom.dim}
-                      </span>
-                      <h4 className="text-sm font-black text-stone-900 dark:text-stone-100 mt-1">
-                        {selectedRoom.name}
-                      </h4>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => openRoomDetailSheet(selectedRoom)}
-                      className="px-3 py-1.5 rounded-xl bg-stone-900 dark:bg-amber-500 text-white dark:text-stone-950 text-xs font-bold shadow-xs"
-                    >
-                      เปิดดูรูป & แปะโน้ตห้องนี้ ({notes.filter((n) => n.zoneId === selectedRoom.id).length})
-                    </button>
-                  </div>
-                  <ul className="grid grid-cols-1 md:grid-cols-2 gap-1.5 text-xs text-stone-700 dark:text-stone-300">
-                    {selectedRoom.highlights.map((hl, idx) => (
-                      <li key={idx} className="flex items-start gap-1.5">
-                        <span className="text-amber-600 font-bold">•</span>
-                        <span>{hl}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Room Cards Grid */}
-          <div className="space-y-2">
-            <h4 className="text-xs font-black text-stone-700 dark:text-stone-300 flex items-center gap-1.5">
-              <Layers className="w-4 h-4 text-[#8B6F4E]" />
-              สรุปโซนห้องตามผังบ้านใหม่ทั้ง 9 โซน (แตะเพื่อเลือกดูหรือจดโน้ต)
-            </h4>
-            <div className={`grid gap-2.5 ${isWide ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2'}`}>
-              {NEW_PLAN_ROOMS.map((room) => {
-                const roomNotesCount = notes.filter((n) => n.zoneId === room.id).length;
-                const active = room.id === selectedRoomId;
-                return (
-                  <div
-                    key={room.id}
-                    onClick={() => openRoomDetailSheet(room)}
-                    className={`p-3.5 rounded-3xl border cursor-pointer transition-all shadow-xs space-y-1.5 ${
-                      active
-                        ? 'bg-white dark:bg-stone-900 border-amber-500 ring-1 ring-amber-400'
-                        : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-800 hover:border-amber-400'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-300">
-                        {room.zone}
-                      </span>
-                      <span className="text-[10px] font-bold text-stone-400">
-                        {roomNotesCount > 0 ? `📝 ${roomNotesCount} โน้ต` : room.badge}
-                      </span>
-                    </div>
-                    <h5 className="text-xs font-black text-stone-800 dark:text-stone-100">{room.name}</h5>
-                    <p className="text-[11px] text-stone-500 dark:text-stone-400">{room.dim}</p>
-                  </div>
-                );
-              })}
-            </div>
+            </Suspense>
           </div>
         </div>
       )}
 
-      {/* ================= TAB 2: CCTV + INTERNET SYSTEM ================= */}
-      {subTab === 'cctv' && (
-        <div role="tabpanel" aria-labelledby="house-mode-tab-cctv">
-          <CctvInternetTab isWide={isWide} />
-        </div>
-      )}
-
-      {/* ================= TAB 3: ELECTRICAL SYSTEM & COMPARISON ================= */}
-      {subTab === 'electrical' && (
-        <div role="tabpanel" aria-labelledby="house-mode-tab-electrical">
-          <ElectricalSystemTab />
-        </div>
-      )}
-
-      {/* ================= TAB 4: OFFICIAL SUBMISSION BLUEPRINTS ================= */}
+      {/* ================= TAB 3: OFFICIAL SUBMISSION BLUEPRINTS ================= */}
       {subTab === 'blueprints' && (
         <div
           role="tabpanel"
           aria-labelledby="house-mode-tab-blueprints"
-          className="space-y-3.5 animate-fade-in"
+          className="space-y-3 animate-fade-in"
         >
-          <div className="bg-stone-900 text-white p-4 rounded-3xl shadow-sm space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400">
-                HOUSING_K KHWAN นางสาวพีรยา ขจรพันธ์ 26-11-23 (45 แผ่น)
-              </span>
-              <span className="text-[10px] bg-emerald-500/20 text-emerald-300 font-bold px-2 py-0.5 rounded-full border border-emerald-500/30">
-                ฉบับยื่นขออนุญาตเดิม
-              </span>
-            </div>
-            <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
-              <FileText className="w-4 h-4 text-amber-400" />
-              แบบสถาปัตยกรรม, โครงสร้าง & ระบบไฟต้นฉบับ (ก่อน Mirror ผังใหม่)
-            </h3>
-            <p className="text-[11px] text-stone-300 leading-relaxed">
-              แตะที่แผ่นแบบเพื่อซูมดูรายละเอียดเต็มจอ (สำหรับเปรียบเทียบจุดแก้ไขระบบไฟฟ้าและผนังให้ดูที่แท็บ &ldquo;⚡ ระบบไฟฟ้า&rdquo;)
-            </p>
+          <div className="bg-white dark:bg-stone-900 px-3.5 py-2.5 rounded-2xl border border-stone-200 dark:border-stone-800 flex items-center gap-2 text-xs font-bold text-stone-700 dark:text-stone-200 shadow-xs">
+            <FileText className="w-4 h-4 text-[#8B6F4E] dark:text-amber-400 shrink-0" />
+            <span>แบบขออนุญาตต้นฉบับ (16 แผ่น) • แตะเพื่อซูมดูเต็มจอ</span>
           </div>
 
           <div

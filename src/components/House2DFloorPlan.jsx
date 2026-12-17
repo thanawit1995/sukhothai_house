@@ -1,4 +1,5 @@
 import React, { useId, useRef, useState } from 'react';
+import { SlidersHorizontal, ChevronDown, ChevronUp, ZoomIn } from 'lucide-react';
 import {
   FLOOR_PLAN_2D_DOORS,
   FLOOR_PLAN_2D_WINDOWS,
@@ -6,10 +7,22 @@ import {
 } from '../data/floorPlan2DData';
 
 const SCHEDULE_TABS = [
-  { id: 'doors', label: 'รายการประตู (8 บาน + 1 ซุ้ม)' },
-  { id: 'windows', label: 'รายการหน้าต่าง (16 บาน)' },
-  { id: 'rooms', label: 'สัดส่วนห้องและระดับพื้น (11 โซน)' }
+  { id: 'doors', label: 'ประตู (8+1)' },
+  { id: 'windows', label: 'หน้าต่าง (16)' },
+  { id: 'rooms', label: 'ห้อง (11)' }
 ];
+
+const ROOM_2D_TO_CANONICAL = {
+  room_living: 'room_living_dining',
+  room_carport: 'room_garage',
+  room_alcove: 'room_bath2',
+  room_laundry: 'room_kitchen'
+};
+
+const CANONICAL_TO_2D_ROOM = {
+  room_living_dining: 'room_living',
+  room_garage: 'room_carport'
+};
 
 function getEntityDetails(selectedEntity) {
   if (!selectedEntity) return null;
@@ -19,6 +32,7 @@ function getEntityDetails(selectedEntity) {
     const item = FLOOR_PLAN_2D_DOORS.find((d) => d.id === id);
     if (!item) return null;
     return {
+      kind,
       item,
       badge: 'ประตู / ช่องเปิด',
       title: `${item.code} — ${item.location}`,
@@ -35,6 +49,7 @@ function getEntityDetails(selectedEntity) {
     const item = FLOOR_PLAN_2D_WINDOWS.find((w) => w.id === id);
     if (!item) return null;
     return {
+      kind,
       item,
       badge: 'หน้าต่าง',
       title: `${item.code} — ${item.location}`,
@@ -51,23 +66,28 @@ function getEntityDetails(selectedEntity) {
     const item = FLOOR_PLAN_2D_ROOMS.find((r) => r.id === id);
     if (!item) return null;
     return {
+      kind,
       item,
-      badge: 'สัดส่วนห้อง',
+      badge: item.zone,
       title: item.name,
       desc: item.note,
-      pairs: [
-        ['ตำแหน่ง / ทิศ', item.zone],
-        ['ขนาด (กว้าง×ลึก)', item.dim],
-        ['พื้นที่ใช้สอย', item.area],
-        ['ระดับ & พื้น', item.floor]
-      ]
+      metaLine: `${item.dim} • ${item.area} • ${item.floor}`
     };
   }
 
   return null;
 }
 
-export default function House2DFloorPlan({ compact = false, onSelectRoom = null }) {
+export default function House2DFloorPlan({
+  isWide = false,
+  selectedRoomId = 'room_living_dining',
+  rooms = [],
+  notes = [],
+  getRoomNotes = null,
+  onSelectRoom = null,
+  onOpenRoomNotes = null,
+  onViewImage = null
+}) {
   const uid = useId().replace(/:/g, '');
   const patWoodId = `patWood-${uid}`;
   const patTile60Id = `patTile60-${uid}`;
@@ -84,15 +104,17 @@ export default function House2DFloorPlan({ compact = false, onSelectRoom = null 
   const [showTags, setShowTags] = useState(true);
   const [showFurn, setShowFurn] = useState(true);
   const [showEaves, setShowEaves] = useState(true);
+  const [isLayersOpen, setIsLayersOpen] = useState(false);
+  const [isScheduleOpen, setIsScheduleOpen] = useState(false);
   const [zoomPct, setZoomPct] = useState(100);
   const [selectedEntity, setSelectedEntity] = useState({ kind: 'room', id: 'room_living' });
   const [scheduleTab, setScheduleTab] = useState('doors');
 
   const schedTabRefs = useRef({});
 
-  const selectEntity = (kind, id) => {
+  const selectEntity = (kind, id, { toggle = true } = {}) => {
     setSelectedEntity((prev) => {
-      if (prev && prev.kind === kind && prev.id === id) {
+      if (toggle && prev && prev.kind === kind && prev.id === id) {
         return null;
       }
       return { kind, id };
@@ -134,195 +156,137 @@ export default function House2DFloorPlan({ compact = false, onSelectRoom = null 
     }
   };
 
+  const resolveRoomNotes = (canonicalId) => {
+    if (!canonicalId) return [];
+    if (getRoomNotes) return getRoomNotes(canonicalId, notes);
+    return notes.filter((n) => n.zoneId === canonicalId);
+  };
+
   const entityDetails = getEntityDetails(selectedEntity);
   const highlightRect = entityDetails?.item?.rect || null;
   const svgViewBox = viewMode === 'house' ? '-320 -250 1990 1620' : '-350 -360 3000 1860';
 
+  const matchedRoom =
+    entityDetails?.kind === 'room'
+      ? rooms.find((r) => r.id === (ROOM_2D_TO_CANONICAL[entityDetails.item.id] || entityDetails.item.id)) || null
+      : null;
+  const matchedRoomNotes = matchedRoom ? resolveRoomNotes(matchedRoom.id) : [];
+  const latestRoomNote = matchedRoomNotes[0] || null;
+
   return (
-    <div className="floorplan-2d-root space-y-4 text-[var(--fp-fg)]">
-      {/* Header & Key Metrics */}
-      <header className="bg-[var(--fp-card)] border border-[var(--fp-border)] rounded-2xl p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--fp-primary)] text-[var(--fp-primary-fg)]">
-                ผังปรับปรุงล่าสุด (Flip สมมาตร)
-              </span>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-medium border border-[var(--fp-border)] text-[var(--fp-muted)]">
-                ไม่แสดงงานระบบไฟฟ้า
-              </span>
+    <div className="floorplan-2d-root space-y-3 text-[var(--fp-fg)]">
+      {/* Sleek 1-Row Compact Toolbar */}
+      <section className="fp2d-no-print bg-[var(--fp-card)] border border-[var(--fp-border)] rounded-2xl p-2 space-y-2 shadow-xs">
+        <div className="flex items-center justify-between gap-2 text-xs">
+          {/* Left: View Mode Toggle */}
+          <div className="inline-flex items-center p-0.5 rounded-xl bg-[var(--fp-sidebar)] border border-[var(--fp-border)]">
+            <button
+              type="button"
+              onClick={() => setViewMode('house')}
+              className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer transition-colors ${
+                viewMode === 'house'
+                  ? 'bg-[var(--fp-primary)] text-[var(--fp-primary-fg)] shadow-2xs'
+                  : 'text-[var(--fp-muted)] hover:text-[var(--fp-fg)]'
+              }`}
+            >
+              ตัวบ้าน
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('plot')}
+              className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer transition-colors ${
+                viewMode === 'plot'
+                  ? 'bg-[var(--fp-primary)] text-[var(--fp-primary-fg)] shadow-2xs'
+                  : 'text-[var(--fp-muted)] hover:text-[var(--fp-fg)]'
+              }`}
+            >
+              ทั้งที่ดิน
+            </button>
+          </div>
+
+          {/* Right: Zoom + Collapsible Layers Toggle */}
+          <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-0.5">
+              <button
+                type="button"
+                onClick={() => setZoomPct((prev) => Math.max(80, prev - 20))}
+                className="w-7 h-7 rounded-lg border border-[var(--fp-border)] font-bold cursor-pointer flex items-center justify-center"
+                title="ย่อ"
+                aria-label="ย่อขนาดผัง"
+              >
+                −
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoomPct(100)}
+                className="px-1.5 h-7 rounded-lg border border-[var(--fp-border)] font-mono text-[11px] tabular-nums cursor-pointer"
+                title="รีเซ็ตขนาด"
+              >
+                {zoomPct}%
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoomPct((prev) => Math.min(200, prev + 20))}
+                className="w-7 h-7 rounded-lg border border-[var(--fp-border)] font-bold cursor-pointer flex items-center justify-center"
+                title="ขยาย"
+                aria-label="ขยายขนาดผัง"
+              >
+                +
+              </button>
             </div>
-            <h2 className="text-base sm:text-lg font-bold text-[var(--fp-fg)]">
-              แบบแปลน 2D บ้านชั้นเดียว — สัดส่วนห้อง ประตู และหน้าต่าง
-            </h2>
-            <p className="text-xs text-[var(--fp-muted)]">
-              บ้านคุณพีรยา ขจรพันธ์ • โครงการบ้านรัตนาภร เฟส 8 • หน้าบ้านหันทิศเหนือ • สไตล์ Modern Japandi / Nordic
-            </p>
-          </div>
 
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="fp2d-no-print px-3.5 py-2 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-secondary)] text-[var(--fp-secondary-fg)] text-xs font-semibold hover:opacity-90 cursor-pointer"
-          >
-            พิมพ์ / บันทึก PDF
-          </button>
-        </div>
-
-        {/* Summary Metric Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
-          <div className="p-2.5 rounded-xl bg-[var(--fp-sidebar)] border border-[var(--fp-card-border)]">
-            <div className="text-[var(--fp-muted)]">กรอบตัวบ้าน</div>
-            <div className="font-bold text-sm text-[var(--fp-fg)]">14.00 × 10.20 ม.</div>
-          </div>
-          <div className="p-2.5 rounded-xl bg-[var(--fp-sidebar)] border border-[var(--fp-card-border)]">
-            <div className="text-[var(--fp-muted)]">พื้นที่ภายในรวม</div>
-            <div className="font-bold text-sm text-[var(--fp-fg)]">102.80 ตร.ม.</div>
-          </div>
-          <div className="p-2.5 rounded-xl bg-[var(--fp-sidebar)] border border-[var(--fp-card-border)]">
-            <div className="text-[var(--fp-muted)]">พื้นที่ประกอบ</div>
-            <div className="font-bold text-sm text-[var(--fp-fg)]">44.60 ตร.ม.</div>
-          </div>
-          <div className="p-2.5 rounded-xl bg-[var(--fp-sidebar)] border border-[var(--fp-card-border)]">
-            <div className="text-[var(--fp-muted)]">ประตู / ซุ้มโค้ง</div>
-            <div className="font-bold text-sm text-[var(--fp-fg)]">8 บาน + 1 ซุ้ม</div>
-          </div>
-          <div className="p-2.5 rounded-xl bg-[var(--fp-sidebar)] border border-[var(--fp-card-border)]">
-            <div className="text-[var(--fp-muted)]">หน้าต่างทั้งหมด</div>
-            <div className="font-bold text-sm text-[var(--fp-fg)]">16 บาน (W1–W8)</div>
-          </div>
-          <div className="p-2.5 rounded-xl bg-[var(--fp-sidebar)] border border-[var(--fp-card-border)]">
-            <div className="text-[var(--fp-muted)]">ที่ดิน + สวนตะวันออก</div>
-            <div className="font-bold text-sm text-[var(--fp-fg)]">26.22 × 14.45 ม.</div>
-          </div>
-        </div>
-      </header>
-
-      {/* Controls Toolbar */}
-      <section className="fp2d-no-print bg-[var(--fp-card)] border border-[var(--fp-border)] rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-semibold text-[var(--fp-muted)] mr-1">มุมมองผัง:</span>
-          <button
-            type="button"
-            onClick={() => setViewMode('house')}
-            className={`px-3 py-1.5 rounded-lg font-semibold cursor-pointer transition-colors ${
-              viewMode === 'house'
-                ? 'bg-[var(--fp-primary)] text-[var(--fp-primary-fg)]'
-                : 'border border-[var(--fp-border)] bg-[var(--fp-card)] text-[var(--fp-fg)]'
-            }`}
-          >
-            เฉพาะตัวบ้าน (14.00×10.20 ม.)
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('plot')}
-            className={`px-3 py-1.5 rounded-lg font-semibold cursor-pointer transition-colors ${
-              viewMode === 'plot'
-                ? 'bg-[var(--fp-primary)] text-[var(--fp-primary-fg)]'
-                : 'border border-[var(--fp-border)] bg-[var(--fp-card)] text-[var(--fp-fg)]'
-            }`}
-          >
-            รวมผังที่ดิน + สวน 10 ม. (26.22×14.45 ม.)
-          </button>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={showDims}
-              onChange={(e) => setShowDims(e.target.checked)}
-              className="accent-[var(--fp-primary)]"
-            />
-            <span>เส้นบอกระยะ</span>
-          </label>
-          <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={showTags}
-              onChange={(e) => setShowTags(e.target.checked)}
-              className="accent-[var(--fp-primary)]"
-            />
-            <span>ป้ายประตู-หน้าต่าง</span>
-          </label>
-          <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={showFurn}
-              onChange={(e) => setShowFurn(e.target.checked)}
-              className="accent-[var(--fp-primary)]"
-            />
-            <span>เฟอร์นิเจอร์อ้างอิง</span>
-          </label>
-          <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={showEaves}
-              onChange={(e) => setShowEaves(e.target.checked)}
-              className="accent-[var(--fp-primary)]"
-            />
-            <span>แนวชายคา 0.85 ม.</span>
-          </label>
-
-          <div className="flex items-center gap-1 border-l border-[var(--fp-border)] pl-3">
             <button
               type="button"
-              onClick={() => setZoomPct((prev) => Math.max(80, prev - 20))}
-              className="px-2 py-1 rounded border border-[var(--fp-border)] font-bold cursor-pointer"
-              title="ย่อ"
-              aria-label="ย่อขนาดผัง"
+              onClick={() => setIsLayersOpen((prev) => !prev)}
+              aria-expanded={isLayersOpen}
+              className={`h-7 px-2.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                isLayersOpen
+                  ? 'bg-[var(--fp-primary)] text-[var(--fp-primary-fg)] border-transparent'
+                  : 'border-[var(--fp-border)] bg-[var(--fp-card)] text-[var(--fp-fg)]'
+              }`}
             >
-              −
-            </button>
-            <button
-              type="button"
-              onClick={() => setZoomPct(100)}
-              className="px-2 py-1 rounded border border-[var(--fp-border)] font-mono tabular-nums cursor-pointer"
-              title="รีเซ็ตขนาด"
-            >
-              {zoomPct}%
-            </button>
-            <button
-              type="button"
-              onClick={() => setZoomPct((prev) => Math.min(200, prev + 20))}
-              className="px-2 py-1 rounded border border-[var(--fp-border)] font-bold cursor-pointer"
-              title="ขยาย"
-              aria-label="ขยายขนาดผัง"
-            >
-              +
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>เลเยอร์</span>
             </button>
           </div>
         </div>
+
+        {/* Collapsible 1-Row Layer Pills */}
+        {isLayersOpen && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-[var(--fp-card-border)] text-[11px]">
+            {[
+              { label: 'ระยะ', checked: showDims, toggle: () => setShowDims((v) => !v) },
+              { label: 'ป้าย', checked: showTags, toggle: () => setShowTags((v) => !v) },
+              { label: 'เฟอร์ฯ', checked: showFurn, toggle: () => setShowFurn((v) => !v) },
+              { label: 'ชายคา', checked: showEaves, toggle: () => setShowEaves((v) => !v) }
+            ].map((layer) => (
+              <button
+                key={layer.label}
+                type="button"
+                onClick={layer.toggle}
+                aria-pressed={layer.checked}
+                className={`px-2.5 py-1 rounded-full font-bold border cursor-pointer transition-colors ${
+                  layer.checked
+                    ? 'bg-[var(--fp-secondary)] text-[var(--fp-secondary-fg)] border-amber-300 dark:border-amber-700'
+                    : 'bg-transparent text-[var(--fp-muted)] border-[var(--fp-border)]'
+                }`}
+              >
+                {layer.checked ? '✓ ' : ''}
+                {layer.label}
+              </button>
+            ))}
+          </div>
+        )}
       </section>
 
-      {/* Main 2D Blueprint + Side Inspector */}
-      <div className={`grid grid-cols-1 ${compact ? '' : 'xl:grid-cols-12'} gap-4 items-start`}>
+      {/* Main 2D Blueprint + Unified Selected Item Card */}
+      <div className={`grid grid-cols-1 ${isWide ? 'xl:grid-cols-12' : ''} gap-3 items-start`}>
         {/* SVG 2D Architectural Canvas */}
         <section
           className={`${
-            compact ? '' : 'xl:col-span-9'
-          } bg-[var(--fp-card)] border border-[var(--fp-border)] rounded-2xl p-2.5 sm:p-3.5 space-y-2.5 min-w-0`}
+            isWide ? 'xl:col-span-8' : ''
+          } bg-[var(--fp-card)] border border-[var(--fp-border)] rounded-2xl p-2 space-y-2 min-w-0`}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs px-1">
-            <span className="font-semibold text-[var(--fp-fg)]">
-              ผังพื้นชั้นที่ 1 (มาตราส่วนเมตริก 1:1 — แตะที่ห้อง, ประตู หรือหน้าต่าง เพื่อดูสัดส่วนและรายละเอียด)
-            </span>
-            <div className="flex flex-wrap items-center gap-3 text-[var(--fp-muted)]">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block w-3 h-3 rounded-xs bg-[#292524]" /> ผนังก่ออิฐ
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block w-3 h-3 rounded-xs bg-[#B45309]" /> ประตูบานเปิด
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block w-3 h-3 rounded-xs bg-[#0284C7]" /> ประตูบานเลื่อน
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block w-3 h-3 rounded-xs bg-[#0D9488]" /> หน้าต่าง (W1–W8)
-              </span>
-            </div>
-          </div>
-
           <div
             className="overflow-auto rounded-xl border border-[var(--fp-border)] blueprint-paper"
             data-no-tab-swipe="true"
@@ -1145,254 +1109,385 @@ export default function House2DFloorPlan({ compact = false, onSelectRoom = null 
               </svg>
             </div>
           </div>
+
+          {/* Ultra-compact footer legend inside SVG card */}
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-[10.5px] text-[var(--fp-muted)]">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block w-2.5 h-2.5 rounded-xs bg-[#292524]" /> ผนัง
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block w-2.5 h-2.5 rounded-xs bg-[#B45309]" /> ประตูเปิด
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block w-2.5 h-2.5 rounded-xs bg-[#0284C7]" /> บานเลื่อน
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block w-2.5 h-2.5 rounded-xs bg-[#0D9488]" /> หน้าต่าง
+              </span>
+            </div>
+            <span className="font-medium">แตะห้อง / ประตู / หน้าต่าง</span>
+          </div>
         </section>
 
-        {/* Side Detail Inspector */}
+        {/* Unified Selected Item Card (Zero Duplication) */}
         <aside
           className={`${
-            compact ? '' : 'xl:col-span-3'
-          } bg-[var(--fp-card)] border border-[var(--fp-border)] rounded-2xl p-4 space-y-3 min-w-0`}
+            isWide ? 'xl:col-span-4' : ''
+          } bg-[var(--fp-card)] border border-[var(--fp-border)] rounded-2xl p-3.5 space-y-2.5 min-w-0 shadow-xs`}
         >
-          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--fp-card-border)]">
-            <h3 className="text-sm font-bold text-[var(--fp-fg)]">รายละเอียดจุดที่เลือก</h3>
-            <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--fp-secondary)] text-[var(--fp-secondary-fg)]">
-              {entityDetails ? entityDetails.badge : 'ภาพรวม'}
-            </span>
-          </div>
-
-          <div className="space-y-2.5 text-xs">
-            <div className="font-bold text-sm text-[var(--fp-fg)]">
-              {entityDetails ? entityDetails.title : 'แตะห้อง, ประตู หรือหน้าต่างบนผัง'}
+          {!entityDetails ? (
+            <div className="text-xs text-[var(--fp-muted)] py-2 text-center">
+              แตะห้อง ประตู หรือหน้าต่างบนผังเพื่อดูรายละเอียดและโน้ต
             </div>
-            <p className="text-[var(--fp-muted)] leading-relaxed">
-              {entityDetails
-                ? entityDetails.desc
-                : 'คลิกจุดใดก็ได้บนแบบแปลน 2D หรือในตารางด้านล่าง เพื่อดูขนาดกว้าง×สูง วัสดุกรอบบาน ตำแหน่งผนัง และบันทึกการปรับแก้จากแบบเดิม (A-102) (คลิกซ้ำที่เดิมเพื่อยกเลิก)'}
-            </p>
-            <dl className="space-y-1.5 pt-1 border-t border-[var(--fp-card-border)]">
-              {entityDetails?.pairs.map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-2">
-                  <dt className="text-[var(--fp-muted)]">{k}</dt>
-                  <dd className="font-semibold text-[var(--fp-fg)] text-right">{v}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
+          ) : entityDetails.kind === 'room' ? (
+            <div className="space-y-2.5">
+              <div className="flex items-start gap-3">
+                {matchedRoom?.image && (
+                  <button
+                    type="button"
+                    onClick={() => onViewImage?.(matchedRoom.image, matchedRoom.name)}
+                    className="w-20 h-20 rounded-xl overflow-hidden border border-[var(--fp-border)] bg-stone-100 dark:bg-stone-950 shrink-0 relative group cursor-pointer"
+                    title="แตะเพื่อขยายดูรูปห้อง"
+                  >
+                    <img
+                      src={matchedRoom.image}
+                      alt={matchedRoom.name}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                    <span className="absolute bottom-1 right-1 bg-black/65 text-white p-1 rounded-full">
+                      <ZoomIn className="w-2.5 h-2.5" />
+                    </span>
+                  </button>
+                )}
 
-          <div className="p-3 rounded-xl bg-[var(--fp-sidebar)] border border-[var(--fp-card-border)] text-xs space-y-1">
-            <div className="font-bold text-[var(--fp-fg)]">สรุปทิศทางและระยะร่นสำคัญ</div>
-            <ul className="space-y-1 text-[var(--fp-muted)] list-disc pl-4">
-              <li>ทิศเหนือ (หน้าบ้าน): แดดร่มตลอดวัน</li>
-              <li>ทิศตะวันตก (ซ้าย): ชิดเพื่อนบ้านเฟส 8 (ร่น 2.00 ม.) ช่วยบังแดดบ่าย</li>
-              <li>ทิศตะวันออก (ขวา): ติดสวน 10.03 ม. รับแดดเช้า</li>
-              <li>ทิศใต้ (หลังบ้าน): ลานซักล้างรับลมมรสุม</li>
-            </ul>
-          </div>
+                <div className="flex-1 min-w-0 space-y-1">
+                  <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--fp-secondary)] text-[var(--fp-secondary-fg)]">
+                    {entityDetails.badge}
+                  </span>
+                  <h3 className="text-sm font-black text-[var(--fp-fg)] leading-snug">
+                    {entityDetails.title}
+                  </h3>
+                  <p className="text-[11px] font-semibold text-[var(--fp-muted)]">
+                    {entityDetails.metaLine}
+                  </p>
+                </div>
+              </div>
+
+              <p className="text-xs text-[var(--fp-muted)] leading-relaxed line-clamp-2">
+                {entityDetails.desc}
+              </p>
+
+              {latestRoomNote && (
+                <div className="px-2.5 py-1.5 rounded-xl bg-[var(--fp-sidebar)] border border-[var(--fp-card-border)] text-[11px] text-[var(--fp-fg)] truncate">
+                  <span className="font-bold text-amber-700 dark:text-amber-400">ล่าสุด: </span>
+                  <span>{latestRoomNote.title || latestRoomNote.content}</span>
+                </div>
+              )}
+
+              {matchedRoom && onOpenRoomNotes && (
+                <button
+                  type="button"
+                  onClick={() => onOpenRoomNotes(matchedRoom)}
+                  className="w-full py-2.5 px-3 rounded-xl bg-stone-900 dark:bg-amber-500 text-white dark:text-stone-950 text-xs font-bold shadow-xs active:scale-99 transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                >
+                  <span>📝 ดู / เพิ่มโน้ตห้องนี้ ({matchedRoomNotes.length})</span>
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-2.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--fp-secondary)] text-[var(--fp-secondary-fg)]">
+                  {entityDetails.badge}
+                </span>
+              </div>
+              <div className="font-black text-sm text-[var(--fp-fg)]">{entityDetails.title}</div>
+              <p className="text-[var(--fp-muted)] leading-relaxed">{entityDetails.desc}</p>
+              <dl className="space-y-1.5 pt-2 border-t border-[var(--fp-card-border)]">
+                {entityDetails.pairs.map(([k, v]) => (
+                  <div key={k} className="flex justify-between gap-2">
+                    <dt className="text-[var(--fp-muted)]">{k}</dt>
+                    <dd className="font-semibold text-[var(--fp-fg)] text-right">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
         </aside>
       </div>
 
-      {/* Tabbed Responsive Schedules */}
-      <section className="bg-[var(--fp-card)] border border-[var(--fp-border)] rounded-2xl p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--fp-card-border)]">
-          <div
-            role="tablist"
-            aria-label="ตารางสัดส่วนและรายการประตูหน้าต่าง"
-            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full"
-            data-no-tab-swipe="true"
-          >
-            {SCHEDULE_TABS.map((tab, idx) => {
-              const isSelected = scheduleTab === tab.id;
+      {/* Compact Room Notes Grid (All 9 Zones) */}
+      {rooms.length > 0 && (
+        <section className="space-y-2">
+          <div className="flex items-center justify-between px-1">
+            <h3 className="text-xs font-black text-[var(--fp-fg)]">
+              📝 โน้ตแต่ละห้อง ({rooms.length} โซน)
+            </h3>
+            <span className="text-[10.5px] text-[var(--fp-muted)]">แตะเพื่อดู / จดโน้ต</span>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {rooms.map((room) => {
+              const count = resolveRoomNotes(room.id).length;
+              const isSelected = room.id === selectedRoomId;
               return (
                 <button
-                  key={tab.id}
-                  ref={(el) => {
-                    schedTabRefs.current[tab.id] = el;
-                  }}
-                  id={`sched-tab-${uid}-${tab.id}`}
+                  key={room.id}
                   type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  tabIndex={isSelected ? 0 : -1}
-                  onClick={() => handleSchedTabSelect(tab.id)}
-                  onKeyDown={(e) => handleSchedTabKeyDown(e, idx)}
-                  className={`flex-none whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer border-b-2 transition-colors ${
+                  onClick={() => {
+                    const target2D = CANONICAL_TO_2D_ROOM[room.id] || room.id;
+                    selectEntity('room', target2D, { toggle: false });
+                    onOpenRoomNotes?.(room);
+                  }}
+                  className={`text-left p-2.5 rounded-2xl border transition-all active:scale-98 cursor-pointer space-y-1 ${
                     isSelected
-                      ? 'bg-[var(--fp-primary)] text-[var(--fp-primary-fg)] border-amber-400'
-                      : 'border border-[var(--fp-border)] border-b-transparent text-[var(--fp-fg)]'
+                      ? 'bg-[var(--fp-card)] border-amber-500 ring-1 ring-amber-400 shadow-xs'
+                      : 'bg-[var(--fp-card)] border-[var(--fp-border)] hover:border-amber-400'
                   }`}
                 >
-                  {tab.label}
+                  <div className="flex items-start justify-between gap-1.5">
+                    <span className="text-xs font-bold text-[var(--fp-fg)] line-clamp-2 leading-tight">
+                      {room.name}
+                    </span>
+                    <span
+                      className={`shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                        count > 0
+                          ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+                          : 'bg-stone-100 text-stone-500 dark:bg-stone-800 dark:text-stone-400'
+                      }`}
+                    >
+                      {count > 0 ? `📝 ${count}` : '+ โน้ต'}
+                    </span>
+                  </div>
+                  <p className="text-[10.5px] text-[var(--fp-muted)] truncate">{room.dim}</p>
                 </button>
               );
             })}
           </div>
-          <span className="text-xs text-[var(--fp-muted)]">คลิกแถวในตารางเพื่อไฮไลต์บนแบบแปลน</span>
-        </div>
+        </section>
+      )}
 
-        {/* Tab Panel 1: Doors */}
-        {scheduleTab === 'doors' && (
-          <div role="tabpanel" aria-labelledby={`sched-tab-${uid}-doors`}>
-            <div tabIndex={0} role="region" aria-labelledby={`cap-doors-${uid}`} className="fp2d-table-wrapper" data-no-tab-swipe="true">
-              <table
-                className="fp2d-sched-table"
-                style={{
-                  '--label-2': "'ตำแหน่ง'",
-                  '--label-3': "'ขนาด (ก×ส)'",
-                  '--label-4': "'รูปแบบบาน'",
-                  '--label-5': "'วัสดุ / สเปก'",
-                  '--label-6': "'หมายเหตุปรับแบบ'"
-                }}
-              >
-                <caption id={`cap-doors-${uid}`}>
-                  ตารางรายการประตูและช่องเปิด (Door Schedule — อ้างอิง A-601 &amp; ผังปรับปรุงล่าสุด)
-                </caption>
-                <thead>
-                  <tr>
-                    <th>รหัส</th>
-                    <th>ตำแหน่ง</th>
-                    <th>ขนาด (ก×ส)</th>
-                    <th>รูปแบบบาน</th>
-                    <th>วัสดุ / สเปก</th>
-                    <th>หมายเหตุปรับแบบ</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {FLOOR_PLAN_2D_DOORS.map((d) => {
-                    const isActive = selectedEntity?.kind === 'door' && selectedEntity?.id === d.id;
-                    return (
-                      <tr
-                        key={d.id}
-                        className={isActive ? 'is-active' : undefined}
-                        onClick={() => selectEntity('door', d.id)}
-                      >
-                        <th>{d.code}</th>
-                        <td>{d.location}</td>
-                        <td className="font-semibold text-[var(--fp-fg)] whitespace-nowrap">{d.size}</td>
-                        <td>{d.type}</td>
-                        <td>{d.material}</td>
-                        <td>{d.note}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+      {/* Collapsible Schedules Accordion (Collapsed by Default) */}
+      <section className="fp2d-no-print bg-[var(--fp-card)] border border-[var(--fp-border)] rounded-2xl overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setIsScheduleOpen((prev) => !prev)}
+          aria-expanded={isScheduleOpen}
+          className="w-full px-3.5 py-3 flex items-center justify-between gap-2 text-xs font-bold text-[var(--fp-fg)] hover:bg-[var(--fp-sidebar)] transition-colors cursor-pointer"
+        >
+          <span>ตารางประตู (8+1) • หน้าต่าง (16) • สัดส่วนห้อง (11)</span>
+          {isScheduleOpen ? (
+            <ChevronUp className="w-4 h-4 text-[var(--fp-muted)] shrink-0" />
+          ) : (
+            <ChevronDown className="w-4 h-4 text-[var(--fp-muted)] shrink-0" />
+          )}
+        </button>
 
-        {/* Tab Panel 2: Windows */}
-        {scheduleTab === 'windows' && (
-          <div role="tabpanel" aria-labelledby={`sched-tab-${uid}-windows`} className="space-y-3">
-            <div tabIndex={0} role="region" aria-labelledby={`cap-windows-${uid}`} className="fp2d-table-wrapper" data-no-tab-swipe="true">
-              <table
-                className="fp2d-sched-table"
-                style={{
-                  '--label-2': "'ตำแหน่ง'",
-                  '--label-3': "'ขนาด (ก×ส)'",
-                  '--label-4': "'จำนวน'",
-                  '--label-5': "'รูปแบบ / วัสดุ'",
-                  '--label-6': "'หมายเหตุปรับแบบ'"
-                }}
+        {isScheduleOpen && (
+          <div className="p-3 pt-0 space-y-3 border-t border-[var(--fp-card-border)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 pb-2 border-b border-[var(--fp-card-border)]">
+              <div
+                role="tablist"
+                aria-label="ตารางสัดส่วนและรายการประตูหน้าต่าง"
+                className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full"
+                data-no-tab-swipe="true"
               >
-                <caption id={`cap-windows-${uid}`}>
-                  ตารางรายการหน้าต่าง (Window Schedule — อ้างอิง A-602 &amp; ผังปรับปรุงล่าสุด)
-                </caption>
-                <thead>
-                  <tr>
-                    <th>รหัส</th>
-                    <th>ตำแหน่ง</th>
-                    <th>ขนาด (ก×ส)</th>
-                    <th>จำนวน</th>
-                    <th>รูปแบบ / วัสดุ</th>
-                    <th>หมายเหตุปรับแบบ</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {FLOOR_PLAN_2D_WINDOWS.map((w) => {
-                    const isActive = selectedEntity?.kind === 'window' && selectedEntity?.id === w.id;
-                    return (
-                      <tr
-                        key={w.id}
-                        className={isActive ? 'is-active' : undefined}
-                        onClick={() => selectEntity('window', w.id)}
-                      >
-                        <th>{w.code}</th>
-                        <td>{w.location}</td>
-                        <td className="font-semibold text-[var(--fp-fg)] whitespace-nowrap">{w.size}</td>
-                        <td className="whitespace-nowrap">{w.qty}</td>
-                        <td>{w.material}</td>
-                        <td>{w.note}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                {SCHEDULE_TABS.map((tab, idx) => {
+                  const isSelected = scheduleTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      ref={(el) => {
+                        schedTabRefs.current[tab.id] = el;
+                      }}
+                      id={`sched-tab-${uid}-${tab.id}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={isSelected}
+                      tabIndex={isSelected ? 0 : -1}
+                      onClick={() => handleSchedTabSelect(tab.id)}
+                      onKeyDown={(e) => handleSchedTabKeyDown(e, idx)}
+                      className={`flex-none whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer border-b-2 transition-colors ${
+                        isSelected
+                          ? 'bg-[var(--fp-primary)] text-[var(--fp-primary-fg)] border-amber-400'
+                          : 'border border-[var(--fp-border)] border-b-transparent text-[var(--fp-fg)]'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="text-[11px] text-[var(--fp-muted)]">คลิกแถวเพื่อไฮไลต์บนผัง</span>
             </div>
-            <div className="p-3 rounded-xl bg-[var(--fp-sidebar)] border border-[var(--fp-card-border)] text-xs space-y-1">
-              <div className="font-bold text-[var(--fp-fg)]">จุดตรวจสอบหน้าต่างที่ปรับแก้และจุดชนเฟอร์นิเจอร์</div>
-              <ul className="list-disc pl-4 space-y-0.5 text-[var(--fp-muted)]">
-                <li>
-                  <strong>W1-A, W1-B (ผนังทีวีโถงรับแขก ↔ โรงจอดรถ):</strong> เปลี่ยนจากหน้าต่างเดิม 1.80 ม. เป็นบานเล็ก 0.50×2.05 ม. ขนาบซ้าย-ขวา เว้นผนังทึบตรงกลาง 2.30 ม. สำหรับแขวนทีวี
-                </li>
-                <li>
-                  <strong>W5-1, W5-2 (ผนังตะวันตกห้องทำงาน):</strong> ตามแบบเดิมมีบานเปิด 2 บาน — หากบิวท์อินชั้นหนังสือเต็มผนังและกันแดดบ่าย สามารถสั่งก่ออิฐปิดทึบหน้างานได้
-                </li>
-                <li>
-                  <strong>W5-5 (มุมขวาล่างห้องนอนใหญ่):</strong> เช็กแนววงกบให้พ้นระยะตู้เสื้อผ้า 2.85 ม. ขนานห้องน้ำ 1 ตอนติดตั้ง
-                </li>
-              </ul>
-            </div>
-          </div>
-        )}
 
-        {/* Tab Panel 3: Rooms */}
-        {scheduleTab === 'rooms' && (
-          <div role="tabpanel" aria-labelledby={`sched-tab-${uid}-rooms`}>
-            <div tabIndex={0} role="region" aria-labelledby={`cap-rooms-${uid}`} className="fp2d-table-wrapper" data-no-tab-swipe="true">
-              <table
-                className="fp2d-sched-table"
-                style={{
-                  '--label-2': "'โซน / ทิศ'",
-                  '--label-3': "'ขนาด (ก×ล)'",
-                  '--label-4': "'พื้นที่'",
-                  '--label-5': "'ระดับ / พื้น'",
-                  '--label-6': "'จุดเด่นสัดส่วน'"
-                }}
-              >
-                <caption id={`cap-rooms-${uid}`}>
-                  ตารางสัดส่วนพื้นที่ห้องทั้งหมด (Room Proportions &amp; Floor Levels)
-                </caption>
-                <thead>
-                  <tr>
-                    <th>ชื่อห้อง / พื้นที่</th>
-                    <th>โซน / ทิศ</th>
-                    <th>ขนาด (ก×ล)</th>
-                    <th>พื้นที่</th>
-                    <th>ระดับ / วัสดุปูพื้น</th>
-                    <th>จุดเด่นสัดส่วน</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {FLOOR_PLAN_2D_ROOMS.map((r) => {
-                    const isActive = selectedEntity?.kind === 'room' && selectedEntity?.id === r.id;
-                    return (
-                      <tr
-                        key={r.id}
-                        className={isActive ? 'is-active' : undefined}
-                        onClick={() => selectEntity('room', r.id)}
-                      >
-                        <th>{r.name}</th>
-                        <td>{r.zone}</td>
-                        <td className="font-semibold text-[var(--fp-fg)] whitespace-nowrap">{r.dim}</td>
-                        <td className="whitespace-nowrap">{r.area}</td>
-                        <td>{r.floor}</td>
-                        <td>{r.note}</td>
+            {/* Tab Panel 1: Doors */}
+            {scheduleTab === 'doors' && (
+              <div role="tabpanel" aria-labelledby={`sched-tab-${uid}-doors`}>
+                <div tabIndex={0} role="region" aria-labelledby={`cap-doors-${uid}`} className="fp2d-table-wrapper" data-no-tab-swipe="true">
+                  <table
+                    className="fp2d-sched-table"
+                    style={{
+                      '--label-2': "'ตำแหน่ง'",
+                      '--label-3': "'ขนาด (ก×ส)'",
+                      '--label-4': "'รูปแบบบาน'",
+                      '--label-5': "'วัสดุ / สเปก'",
+                      '--label-6': "'หมายเหตุปรับแบบ'"
+                    }}
+                  >
+                    <caption id={`cap-doors-${uid}`}>
+                      ตารางรายการประตูและช่องเปิด (Door Schedule — อ้างอิง A-601 &amp; ผังปรับปรุงล่าสุด)
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th>รหัส</th>
+                        <th>ตำแหน่ง</th>
+                        <th>ขนาด (ก×ส)</th>
+                        <th>รูปแบบบาน</th>
+                        <th>วัสดุ / สเปก</th>
+                        <th>หมายเหตุปรับแบบ</th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                    </thead>
+                    <tbody>
+                      {FLOOR_PLAN_2D_DOORS.map((d) => {
+                        const isActive = selectedEntity?.kind === 'door' && selectedEntity?.id === d.id;
+                        return (
+                          <tr
+                            key={d.id}
+                            className={isActive ? 'is-active' : undefined}
+                            onClick={() => selectEntity('door', d.id)}
+                          >
+                            <th>{d.code}</th>
+                            <td>{d.location}</td>
+                            <td className="font-semibold text-[var(--fp-fg)] whitespace-nowrap">{d.size}</td>
+                            <td>{d.type}</td>
+                            <td>{d.material}</td>
+                            <td>{d.note}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* Tab Panel 2: Windows */}
+            {scheduleTab === 'windows' && (
+              <div role="tabpanel" aria-labelledby={`sched-tab-${uid}-windows`} className="space-y-3">
+                <div tabIndex={0} role="region" aria-labelledby={`cap-windows-${uid}`} className="fp2d-table-wrapper" data-no-tab-swipe="true">
+                  <table
+                    className="fp2d-sched-table"
+                    style={{
+                      '--label-2': "'ตำแหน่ง'",
+                      '--label-3': "'ขนาด (ก×ส)'",
+                      '--label-4': "'จำนวน'",
+                      '--label-5': "'รูปแบบ / วัสดุ'",
+                      '--label-6': "'หมายเหตุปรับแบบ'"
+                    }}
+                  >
+                    <caption id={`cap-windows-${uid}`}>
+                      ตารางรายการหน้าต่าง (Window Schedule — อ้างอิง A-602 &amp; ผังปรับปรุงล่าสุด)
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th>รหัส</th>
+                        <th>ตำแหน่ง</th>
+                        <th>ขนาด (ก×ส)</th>
+                        <th>จำนวน</th>
+                        <th>รูปแบบ / วัสดุ</th>
+                        <th>หมายเหตุปรับแบบ</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {FLOOR_PLAN_2D_WINDOWS.map((w) => {
+                        const isActive = selectedEntity?.kind === 'window' && selectedEntity?.id === w.id;
+                        return (
+                          <tr
+                            key={w.id}
+                            className={isActive ? 'is-active' : undefined}
+                            onClick={() => selectEntity('window', w.id)}
+                          >
+                            <th>{w.code}</th>
+                            <td>{w.location}</td>
+                            <td className="font-semibold text-[var(--fp-fg)] whitespace-nowrap">{w.size}</td>
+                            <td className="whitespace-nowrap">{w.qty}</td>
+                            <td>{w.material}</td>
+                            <td>{w.note}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="p-3 rounded-xl bg-[var(--fp-sidebar)] border border-[var(--fp-card-border)] text-xs space-y-1">
+                  <div className="font-bold text-[var(--fp-fg)]">จุดตรวจสอบหน้าต่างที่ปรับแก้และจุดชนเฟอร์นิเจอร์</div>
+                  <ul className="list-disc pl-4 space-y-0.5 text-[var(--fp-muted)]">
+                    <li>
+                      <strong>W1-A, W1-B (ผนังทีวีโถงรับแขก ↔ โรงจอดรถ):</strong> เปลี่ยนจากหน้าต่างเดิม 1.80 ม. เป็นบานเล็ก 0.50×2.05 ม. ขนาบซ้าย-ขวา เว้นผนังทึบตรงกลาง 2.30 ม. สำหรับแขวนทีวี
+                    </li>
+                    <li>
+                      <strong>W5-1, W5-2 (ผนังตะวันตกห้องทำงาน):</strong> ตามแบบเดิมมีบานเปิด 2 บาน — หากบิวท์อินชั้นหนังสือเต็มผนังและกันแดดบ่าย สามารถสั่งก่ออิฐปิดทึบหน้างานได้
+                    </li>
+                    <li>
+                      <strong>W5-5 (มุมขวาล่างห้องนอนใหญ่):</strong> เช็กแนววงกบให้พ้นระยะตู้เสื้อผ้า 2.85 ม. ขนานห้องน้ำ 1 ตอนติดตั้ง
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            )}
+
+            {/* Tab Panel 3: Rooms */}
+            {scheduleTab === 'rooms' && (
+              <div role="tabpanel" aria-labelledby={`sched-tab-${uid}-rooms`}>
+                <div tabIndex={0} role="region" aria-labelledby={`cap-rooms-${uid}`} className="fp2d-table-wrapper" data-no-tab-swipe="true">
+                  <table
+                    className="fp2d-sched-table"
+                    style={{
+                      '--label-2': "'โซน / ทิศ'",
+                      '--label-3': "'ขนาด (ก×ล)'",
+                      '--label-4': "'พื้นที่'",
+                      '--label-5': "'ระดับ / พื้น'",
+                      '--label-6': "'จุดเด่นสัดส่วน'"
+                    }}
+                  >
+                    <caption id={`cap-rooms-${uid}`}>
+                      ตารางสัดส่วนพื้นที่ห้องทั้งหมด (Room Proportions &amp; Floor Levels)
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th>ชื่อห้อง / พื้นที่</th>
+                        <th>โซน / ทิศ</th>
+                        <th>ขนาด (ก×ล)</th>
+                        <th>พื้นที่</th>
+                        <th>ระดับ / วัสดุปูพื้น</th>
+                        <th>จุดเด่นสัดส่วน</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {FLOOR_PLAN_2D_ROOMS.map((r) => {
+                        const isActive = selectedEntity?.kind === 'room' && selectedEntity?.id === r.id;
+                        return (
+                          <tr
+                            key={r.id}
+                            className={isActive ? 'is-active' : undefined}
+                            onClick={() => selectEntity('room', r.id)}
+                          >
+                            <th>{r.name}</th>
+                            <td>{r.zone}</td>
+                            <td className="font-semibold text-[var(--fp-fg)] whitespace-nowrap">{r.dim}</td>
+                            <td className="whitespace-nowrap">{r.area}</td>
+                            <td>{r.floor}</td>
+                            <td>{r.note}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </section>
