@@ -2,13 +2,12 @@ import React, { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import {
   ZoomIn,
   FileText,
-  DoorOpen,
   Compass,
   Layers
 } from 'lucide-react';
 import BottomSheet from '../components/BottomSheet';
 import ImageViewerModal from '../components/ImageViewerModal';
-import MirroredHouseSvgBase from '../components/MirroredHouseSvgBase';
+import House2DFloorPlan from '../components/House2DFloorPlan';
 import CctvInternetTab from '../components/CctvInternetTab';
 import ElectricalSystemTab from '../components/ElectricalSystemTab';
 const House3DScene = lazy(() => import('../components/House3DScene'));
@@ -173,8 +172,6 @@ export default function HouseBlueprintPage({
   externalSubTab = null,
   onExternalSubTabChange = null
 }) {
-  const isJob = currentUser === 'JOB';
-
   const [internalSubTab, setInternalSubTab] = useState('newplan'); // 'newplan' | 'cctv' | 'electrical' | 'blueprints'
   const rawSubTab = externalSubTab || internalSubTab;
   const subTab = rawSubTab === 'house3d' ? 'newplan' : rawSubTab;
@@ -185,9 +182,21 @@ export default function HouseBlueprintPage({
 
   // Sub-mode inside 'newplan'
   const [planDisplayMode, setPlanDisplayMode] = useState('2d'); // '2d' | '3d' | 'split'
-  const [isGateOpen, setIsGateOpen] = useState(false);
-  const [selectedRoomId, setSelectedRoomId] = useState('room_office');
+  const [selectedRoomId, setSelectedRoomId] = useState('room_living_dining');
   const [showCctvPreviewOnPlan, setShowCctvPreviewOnPlan] = useState(false);
+
+  const handleSelect2DRoom = (roomId2D) => {
+    const roomMap = {
+      room_living: 'room_living_dining',
+      room_carport: 'room_garage',
+      room_alcove: 'room_bath2',
+      room_laundry: 'room_kitchen'
+    };
+    const mappedId = roomMap[roomId2D] || roomId2D;
+    if (NEW_PLAN_ROOMS.some((r) => r.id === mappedId)) {
+      setSelectedRoomId(mappedId);
+    }
+  };
 
   const [bpCategory, setBpCategory] = useState('all');
   const [activeItem, setActiveItem] = useState(null);
@@ -226,7 +235,7 @@ export default function HouseBlueprintPage({
   const currentNotes = activeItem ? notes.filter((n) => n.zoneId === activeItem.id) : [];
 
   const SUB_TABS = [
-    { id: 'newplan', label: '🏡 ผังบ้านใหม่ (2D/3D)' },
+    { id: 'newplan', label: '🏡 ผังบ้าน (2D/3D)' },
     { id: 'cctv', label: '📹 ระบบ CCTV + Internet' },
     { id: 'electrical', label: '⚡ ระบบไฟฟ้า' },
     { id: 'blueprints', label: '📐 แบบขออนุญาตเดิม' }
@@ -332,22 +341,9 @@ export default function HouseBlueprintPage({
             </div>
           </div>
 
-          {/* Interactive Controls Bar (Gate Simulator & Overlay Shortcut) */}
-          <div className="bg-white dark:bg-stone-900 p-3 rounded-3xl border border-stone-200 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2 text-xs shadow-xs">
-            <div className="flex items-center gap-2 flex-wrap">
-              <button
-                type="button"
-                onClick={() => setIsGateOpen(!isGateOpen)}
-                className={`px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 transition-all shadow-xs ${
-                  isGateOpen
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-amber-100 dark:bg-stone-800 text-amber-900 dark:text-amber-300'
-                }`}
-              >
-                <DoorOpen className="w-4 h-4" />
-                <span>ประตูเลื่อนเดี่ยว 6.00 ม.: {isGateOpen ? 'เปิดสไลด์ขวา 🟢' : 'ปิดอยู่ (แตะเพื่อเลื่อนเปิด)'}</span>
-              </button>
-
+          {/* Interactive Controls Bar for 3D Overlay & System Shortcuts */}
+          {(planDisplayMode === '3d' || planDisplayMode === 'split') && (
+            <div className="bg-white dark:bg-stone-900 p-3 rounded-3xl border border-stone-200 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2 text-xs shadow-xs">
               <label className="flex items-center gap-1.5 cursor-pointer select-none text-stone-600 dark:text-stone-300 font-medium px-2">
                 <input
                   type="checkbox"
@@ -355,88 +351,35 @@ export default function HouseBlueprintPage({
                   onChange={(e) => setShowCctvPreviewOnPlan(e.target.checked)}
                   className="rounded accent-[#8B6F4E]"
                 />
-                <span>แสดงตำแหน่ง Router/Mesh & กล้อง 6 จุดบนผัง</span>
+                <span>แสดงตำแหน่ง Router/Mesh &amp; กล้อง 6 จุดบนโมเดล 3D</span>
               </label>
-            </div>
 
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setSubTab('cctv')}
-                className="px-2.5 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] hover:underline"
-              >
-                ไปหน้าจำลอง CCTV ➔
-              </button>
-              <button
-                type="button"
-                onClick={() => setSubTab('electrical')}
-                className="px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold text-[11px] hover:underline"
-              >
-                ไปหน้าตารางระบบไฟ ➔
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSubTab('cctv')}
+                  className="px-2.5 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] hover:underline"
+                >
+                  ไปหน้าจำลอง CCTV ➔
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSubTab('electrical')}
+                  className="px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold text-[11px] hover:underline"
+                >
+                  ไปหน้าตารางระบบไฟ ➔
+                </button>
+              </div>
             </div>
-          </div>
+          )}
 
           {/* 2D / 3D Floor Plan Viewport */}
           <div className={planDisplayMode === 'split' ? 'grid grid-cols-1 xl:grid-cols-2 gap-4' : 'space-y-4'}>
             {(planDisplayMode === '2d' || planDisplayMode === 'split') && (
-              <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-2.5 shadow-xs space-y-2">
-                <div className="flex items-center justify-between px-1.5 text-[11px]">
-                  <span className="font-bold text-stone-700 dark:text-stone-200">
-                    📐 ผังพื้นบ้านใหม่ (แตะที่ห้องใดก็ได้เพื่อดูสเปก & จดโน้ต)
-                  </span>
-                  <span className="text-stone-400">สเกลจริง 1 ช่อง = 2 เมตร</span>
-                </div>
-
-                <div className="p-1.5 rounded-2xl bg-[#EFECE6] dark:bg-stone-950">
-                  <MirroredHouseSvgBase gateOpenOffset={isGateOpen ? 5.65 : 0}>
-                    {/* Interactive Clickable Room Highlight Zones */}
-                    <g>
-                      {NEW_PLAN_ROOMS.map((rm) => {
-                        const isSel = rm.id === selectedRoomId;
-                        return (
-                          <rect
-                            key={rm.id}
-                            x={rm.rect.x}
-                            y={rm.rect.y}
-                            width={rm.rect.w}
-                            height={rm.rect.h}
-                            fill={isSel ? '#F59E0B' : 'transparent'}
-                            fillOpacity={isSel ? 0.16 : 0}
-                            stroke={isSel ? '#D97706' : 'transparent'}
-                            strokeWidth={isSel ? 0.1 : 0}
-                            rx="0.08"
-                            style={{ cursor: 'pointer' }}
-                            onClick={() => setSelectedRoomId(rm.id)}
-                          />
-                        );
-                      })}
-                    </g>
-
-                    {/* Optional Quick Overlay of Router, Mesh & 6 Cameras */}
-                    {showCctvPreviewOnPlan && (
-                      <g pointerEvents="none">
-                        {RECOMMENDED_MESH.map((m) => (
-                          <g key={m.id}>
-                            <circle cx={m.x} cy={m.y} r="0.38" fill={m.color} stroke="#FFFFFF" strokeWidth="0.07" />
-                            <text x={m.x} y={m.y + 0.1} fontSize="0.22" fill="#FFFFFF" textAnchor="middle" fontWeight="700">
-                              {m.id}
-                            </text>
-                          </g>
-                        ))}
-                        {RECOMMENDED_CAMERAS.map((c) => (
-                          <g key={c.id}>
-                            <circle cx={c.x} cy={c.y} r="0.36" fill="#0284C7" stroke="#FFFFFF" strokeWidth="0.07" />
-                            <text x={c.x} y={c.y + 0.1} fontSize="0.22" fill="#FFFFFF" textAnchor="middle" fontWeight="700">
-                              {c.id}
-                            </text>
-                          </g>
-                        ))}
-                      </g>
-                    )}
-                  </MirroredHouseSvgBase>
-                </div>
-              </div>
+              <House2DFloorPlan
+                compact={planDisplayMode === 'split' || !isWide}
+                onSelectRoom={handleSelect2DRoom}
+              />
             )}
 
             {(planDisplayMode === '3d' || planDisplayMode === 'split') && (

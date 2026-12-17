@@ -328,7 +328,7 @@ export default function App() {
                   : 'text-stone-600 dark:text-stone-400 border-transparent hover:text-stone-900 dark:hover:text-stone-200'
               }`}
             >
-              🏡 โหมดผังบ้านใหม่ (2D/3D)
+              🏡 โหมดผังบ้าน (2D/3D)
             </button>
             <button
               type="button"
@@ -429,7 +429,7 @@ export default function App() {
                         : 'hover:text-stone-900 dark:hover:text-stone-200'
                     }`}
                   >
-                    <span>🏡</span> ผังบ้านใหม่ • CCTV • ไฟ
+                    <span>🏡</span> ผังบ้าน • CCTV • ไฟ
                   </button>
                 </div>
 
@@ -534,14 +534,8 @@ export default function App() {
 
           <BottomNav
             activeTab={activeTab}
-            houseSubTab={houseSubTab}
             onChangeTab={(tab) => {
               setActiveTab(tab);
-              setTargetNoteId(null);
-            }}
-            onSelectHouseTab={(sub) => {
-              setActiveTab('house');
-              setHouseSubTab(sub);
               setTargetNoteId(null);
             }}
             currentUser={currentUser}

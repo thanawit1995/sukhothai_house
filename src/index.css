@@ -39,3 +39,204 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Scoped Styles for House 2D Floor Plan & Responsive Schedule Tables */
+.floorplan-2d-root {
+  --fp-card: #ffffff;
+  --fp-sidebar: #fefaf3;
+  --fp-border: #e7e5e4;
+  --fp-card-border: #f5f5f4;
+  --fp-fg: #1c1917;
+  --fp-muted: #57534e;
+  --fp-primary: #8b6f4e;
+  --fp-primary-fg: #ffffff;
+  --fp-secondary: #fef3c7;
+  --fp-secondary-fg: #78350f;
+}
+
+html.dark .floorplan-2d-root {
+  --fp-card: #1c1917;
+  --fp-sidebar: #292524;
+  --fp-border: #44403c;
+  --fp-card-border: #292524;
+  --fp-fg: #f5f5f4;
+  --fp-muted: #a8a29e;
+  --fp-primary: #d97706;
+  --fp-primary-fg: #1c1917;
+  --fp-secondary: #451a03;
+  --fp-secondary-fg: #fcd34d;
+}
+
+.blueprint-paper {
+  background-color: #fcfbf7;
+  color: #1c1917;
+}
+
+.fp2d-svg-hit {
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.fp2d-svg-hit:hover {
+  opacity: 0.85;
+}
+
+/* Responsive Schedule Table (Modern Web Guidance pattern) */
+.fp2d-table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(460px, 70vh);
+  container-type: inline-size;
+  border: 1px solid var(--fp-border);
+  border-radius: 0.75rem;
+  background: var(--fp-card);
+}
+
+.fp2d-sched-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12px;
+  text-align: left;
+}
+
+.fp2d-sched-table caption {
+  text-align: left;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 0.75rem 1rem 0.5rem;
+  color: var(--fp-fg);
+}
+
+.fp2d-sched-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background: var(--fp-sidebar);
+}
+
+.fp2d-sched-table thead th {
+  padding: 0.65rem 0.75rem;
+  font-weight: 700;
+  color: var(--fp-fg);
+  border-bottom: 1px solid var(--fp-border);
+  white-space: nowrap;
+  background: var(--fp-sidebar);
+}
+
+.fp2d-sched-table tbody tr {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.fp2d-sched-table tbody tr:hover {
+  background-color: color-mix(in srgb, var(--fp-primary) 8%, transparent);
+}
+
+.fp2d-sched-table tbody tr.is-active {
+  background-color: color-mix(in srgb, var(--fp-primary) 16%, transparent);
+}
+
+.fp2d-sched-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--fp-card);
+  padding: 0.6rem 0.75rem;
+  font-weight: 700;
+  color: var(--fp-fg);
+  border-bottom: 1px solid var(--fp-card-border);
+  white-space: nowrap;
+}
+
+.fp2d-sched-table tbody tr.is-active th {
+  background: color-mix(in srgb, var(--fp-primary) 14%, var(--fp-card));
+}
+
+.fp2d-sched-table tbody td {
+  padding: 0.6rem 0.75rem;
+  color: var(--fp-muted);
+  border-bottom: 1px solid var(--fp-card-border);
+  vertical-align: top;
+}
+
+@container (width < 600px) {
+  .fp2d-sched-table,
+  .fp2d-sched-table thead,
+  .fp2d-sched-table tbody,
+  .fp2d-sched-table tr,
+  .fp2d-sched-table th,
+  .fp2d-sched-table td {
+    display: block;
+  }
+
+  .fp2d-sched-table thead {
+    display: none;
+  }
+
+  .fp2d-sched-table tbody tr {
+    margin: 0.65rem;
+    border: 1px solid var(--fp-border);
+    border-radius: 0.65rem;
+    overflow: hidden;
+    background: var(--fp-card);
+  }
+
+  .fp2d-sched-table tbody th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    background: var(--fp-sidebar);
+    border-bottom: 1px solid var(--fp-border);
+    padding: 0.55rem 0.75rem;
+    font-size: 13px;
+  }
+
+  .fp2d-sched-table tbody td {
+    padding: 0.4rem 0.75rem;
+    border-bottom: 1px solid var(--fp-card-border);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  .fp2d-sched-table tbody td:last-child {
+    border-bottom: none;
+  }
+
+  .fp2d-sched-table tbody td::before {
+    font-weight: 700;
+    color: var(--fp-fg);
+    min-width: 7.5rem;
+  }
+
+  .fp2d-sched-table tbody td:nth-child(2)::before {
+    content: var(--label-2) ": ";
+  }
+  .fp2d-sched-table tbody td:nth-child(3)::before {
+    content: var(--label-3) ": ";
+  }
+  .fp2d-sched-table tbody td:nth-child(4)::before {
+    content: var(--label-4) ": ";
+  }
+  .fp2d-sched-table tbody td:nth-child(5)::before {
+    content: var(--label-5) ": ";
+  }
+  .fp2d-sched-table tbody td:nth-child(6)::before {
+    content: var(--label-6) ": ";
+  }
+}
+
+@media print {
+  .fp2d-no-print {
+    display: none !important;
+  }
+  .blueprint-paper {
+    box-shadow: none !important;
+    border: none !important;
+  }
+  .fp2d-table-wrapper {
+    max-block-size: none !important;
+    overflow: visible !important;
+  }
+}
