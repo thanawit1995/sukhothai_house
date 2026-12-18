@@ -209,10 +209,13 @@ export default function MirroredHouseSvgBase({
 
         {/* Interior Furniture (Aligned with latest 2D floor plan) */}
         <g opacity={isBlueprint ? 0.55 : 1}>
-          {/* Home Office Bookshelf (West wall) & Desk */}
+          {/* Home Office Bookshelf (West wall) & 2 Parallel Back-to-Back Desks (Facing North-South) */}
           <rect x="2.12" y="3.42" width="0.46" height="3.66" fill="#D5B895" stroke="#A68660" strokeWidth="0.04" />
-          <rect x="3.45" y="4.75" width="1.50" height="0.72" fill="#C9A87C" stroke="#8B6F4E" strokeWidth="0.04" rx="0.05" />
-          <circle cx="4.20" cy="4.40" r="0.24" fill="#A99E84" />
+          <rect x="3.45" y="4.55" width="1.60" height="0.70" fill="#C9A87C" stroke="#8B6F4E" strokeWidth="0.04" rx="0.04" />
+          <rect x="3.45" y="5.25" width="1.60" height="0.70" fill="#C9A87C" stroke="#8B6F4E" strokeWidth="0.04" rx="0.04" />
+          <line x1="3.45" y1="5.25" x2="5.05" y2="5.25" stroke="#5C4426" strokeWidth="0.035" />
+          <circle cx="4.25" cy="4.18" r="0.22" fill="#A99E84" />
+          <circle cx="4.25" cy="6.32" r="0.22" fill="#A99E84" />
 
           {/* Bath 2 Fixtures + Tempered Glass Shower Partition */}
           <rect x="2.14" y="7.34" width="1.00" height="1.22" fill="none" stroke="#0284C7" strokeWidth="0.04" strokeDasharray="0.1 0.06" />
@@ -244,13 +247,15 @@ export default function MirroredHouseSvgBase({
           </text>
           <rect x="2.14" y="9.00" width="0.50" height="2.85" fill="#D6CFC2" stroke="#9E9587" strokeWidth="0.04" />
 
-          {/* Master Bed, TV Console & Parallel Wardrobe (0.70m x 2.85m along Bathroom 1 West Wall) */}
+          {/* Master Bed, TV Console, Wardrobe 2.00m + Dressing Table along Bathroom 1 West Wall */}
           <rect x="10.85" y="9.95" width="1.95" height="2.12" fill="#EAE3D5" stroke="#B5A893" strokeWidth="0.04" rx="0.08" />
           <rect x="10.95" y="7.82" width="1.85" height="0.38" fill="#C9A87C" stroke="#8B6F4E" strokeWidth="0.04" rx="0.04" />
-          <rect x="13.54" y="9.24" width="0.70" height="2.85" fill="#C9A87C" stroke="#8B6F4E" strokeWidth="0.05" rx="0.04" />
-          <text x="13.89" y="10.70" fontSize="0.24" fill="#4A3826" textAnchor="middle" fontWeight="600" transform="rotate(-90 13.89 10.70)">
-            ตู้เสื้อผ้า 2.85 ม.
+          <rect x="13.58" y="9.24" width="0.66" height="2.00" fill="#C9A87C" stroke="#8B6F4E" strokeWidth="0.05" rx="0.04" />
+          <text x="13.91" y="10.24" fontSize="0.22" fill="#4A3826" textAnchor="middle" fontWeight="600" transform="rotate(-90 13.91 10.24)">
+            ตู้เสื้อผ้า 2.00 ม.
           </text>
+          <rect x="13.68" y="11.28" width="0.56" height="0.86" fill="#EDE0C8" stroke="#8B6F4E" strokeWidth="0.04" rx="0.04" />
+          <circle cx="13.42" cy="11.71" r="0.18" fill="#A99E84" />
 
           {/* Master Bath 1 Fixtures (A-501 Mirrored: Vanity & WC East wall, Shower at South) */}
           <rect x="14.40" y="11.08" width="1.48" height="1.00" fill="none" stroke="#0284C7" strokeWidth="0.04" strokeDasharray="0.1 0.06" />
@@ -371,14 +376,12 @@ export default function MirroredHouseSvgBase({
             </g>
           ))}
 
-          {/* W5-1, W5-2, W5-3 (West Exterior Wall) */}
-          <rect x="1.92" y="3.75" width="0.16" height="0.50" fill="#CCFBF1" stroke="#0D9488" strokeWidth="0.04" />
-          <rect x="1.92" y="6.40" width="0.16" height="0.50" fill="#CCFBF1" stroke="#0D9488" strokeWidth="0.04" />
+          {/* W5-3 (Storage West Exterior Wall; W5-1/W5-2 removed) */}
           <rect x="1.92" y="9.05" width="0.16" height="0.50" fill="#CCFBF1" stroke="#0D9488" strokeWidth="0.04" />
 
-          {/* W5-4, W5-5 (Master South Wall) */}
+          {/* W5-4, W5-5 (Master South Wall — W5-5 beside bed clear of wardrobe/vanity) */}
           <rect x="10.30" y="12.12" width="0.50" height="0.16" fill="#CCFBF1" stroke="#0D9488" strokeWidth="0.04" />
-          <rect x="13.50" y="12.12" width="0.50" height="0.16" fill="#CCFBF1" stroke="#0D9488" strokeWidth="0.04" />
+          <rect x="12.85" y="12.12" width="0.50" height="0.16" fill="#CCFBF1" stroke="#0D9488" strokeWidth="0.04" />
 
           {/* W6 (Storage South) & W7 (Kitchen Sink) */}
           <rect x="3.10" y="12.12" width="1.60" height="0.16" fill="#CCFBF1" stroke="#0D9488" strokeWidth="0.04" />

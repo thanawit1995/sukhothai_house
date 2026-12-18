@@ -470,56 +470,6 @@ export default function HouseBlueprintPage({
         </div>
       )}
 
-      {/* ================= TAB 4: SYSTEMS (ELECTRICAL & CCTV) ================= */}
-      {subTab === 'systems' && (
-        <div
-          role="tabpanel"
-          aria-labelledby="house-mode-tab-systems"
-          className="space-y-3 animate-fade-in"
-        >
-          <div className="grid grid-cols-2 gap-1.5 p-1 bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 shadow-xs">
-            <button
-              type="button"
-              onClick={() => setSystemSubMode('electrical')}
-              className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                systemSubMode === 'electrical'
-                  ? 'bg-amber-500 text-stone-950 shadow-xs'
-                  : 'text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
-              }`}
-            >
-              <Zap className="w-3.5 h-3.5" />
-              <span>⚡ ระบบไฟ</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSystemSubMode('cctv')}
-              className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                systemSubMode === 'cctv'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
-              }`}
-            >
-              <Video className="w-3.5 h-3.5" />
-              <span>📹 CCTV &amp; เน็ต</span>
-            </button>
-          </div>
-
-          <Suspense
-            fallback={
-              <div className="p-8 text-center text-xs font-bold text-stone-500 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800">
-                กำลังโหลดข้อมูลงานระบบ...
-              </div>
-            }
-          >
-            {systemSubMode === 'electrical' ? (
-              <ElectricalSystemTab />
-            ) : (
-              <CctvInternetTab isWide={isWide} />
-            )}
-          </Suspense>
-        </div>
-      )}
-
       {/* Shared Bottom Sheet Drawer */}
       <BottomSheet
         isOpen={!!activeItem}

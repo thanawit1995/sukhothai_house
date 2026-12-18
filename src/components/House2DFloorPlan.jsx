@@ -16,7 +16,7 @@ import {
 
 const SCHEDULE_TABS = [
   { id: 'doors', label: 'ประตู (8+1)' },
-  { id: 'windows', label: 'หน้าต่าง (16)' },
+  { id: 'windows', label: 'หน้าต่าง (14)' },
   { id: 'rooms', label: 'ห้อง (11)' }
 ];
 
@@ -831,13 +831,16 @@ export default function House2DFloorPlan({
 
                 {/* ==================== LAYER 3: REFERENCE FURNITURE (NO ELECTRICAL) ==================== */}
                 <g pointerEvents="none" visibility={showFurn ? 'visible' : 'hidden'}>
-                  {/* Home Office: Full West Bookshelf + Desk */}
+                  {/* Home Office: Full West Bookshelf + 2 Parallel Back-to-Back Desks (Facing North-South) */}
                   <rect x="12" y="142" width="46" height="366" fill="#D6BA94" stroke="#8C6D46" strokeWidth="2" />
                   <text x="35" y="325" fontSize="18" fontWeight="600" fill="#5C4426" textAnchor="middle" transform="rotate(-90 35 325)">
                     ชั้นหนังสือเต็มผนัง (3.70 ม.)
                   </text>
-                  <rect x="145" y="275" width="150" height="72" rx="6" fill="#C9A87C" stroke="#7C5E3A" strokeWidth="2" />
-                  <circle cx="220" cy="240" r="24" fill="#B5AA96" stroke="#78716C" strokeWidth="1.5" />
+                  <rect x="145" y="255" width="160" height="70" rx="5" fill="#C9A87C" stroke="#7C5E3A" strokeWidth="2" />
+                  <rect x="145" y="325" width="160" height="70" rx="5" fill="#C9A87C" stroke="#7C5E3A" strokeWidth="2" />
+                  <line x1="145" y1="325" x2="305" y2="325" stroke="#5C4426" strokeWidth="2.5" />
+                  <circle cx="225" cy="218" r="22" fill="#B5AA96" stroke="#78716C" strokeWidth="1.5" />
+                  <circle cx="225" cy="432" r="22" fill="#B5AA96" stroke="#78716C" strokeWidth="1.5" />
 
                   {/* Bath 2 Fixtures + Tempered Glass Shower Partition */}
                   <rect x="14" y="534" width="100" height="122" fill="none" stroke="#0284C7" strokeWidth="2" strokeDasharray="8 4" />
@@ -893,10 +896,16 @@ export default function House2DFloorPlan({
                   <rect x="902" y="942" width="72" height="44" rx="6" fill="#EDE6D8" stroke="#B5A893" strokeWidth="1.5" />
                   <rect x="990" y="942" width="72" height="44" rx="6" fill="#EDE6D8" stroke="#B5A893" strokeWidth="1.5" />
                   <rect x="895" y="582" width="185" height="38" rx="4" fill="#C9A87C" stroke="#7C5E3A" strokeWidth="2" />
-                  {/* Parallel Wardrobe 0.70 x 2.85 m */}
-                  <rect x="1154" y="724" width="70" height="285" rx="4" fill="#D6B486" stroke="#7C5E3A" strokeWidth="2.2" />
-                  <text x="1189" y="866" fontSize="18" fontWeight="700" fill="#4A3826" textAnchor="middle" transform="rotate(-90 1189 866)">
-                    ตู้เสื้อผ้า 0.70×2.85 ม.
+                  {/* Parallel Wardrobe (0.66 x 2.00 m) + Dressing Table along Bath 1 West Wall */}
+                  <rect x="1158" y="724" width="66" height="200" rx="4" fill="#D6B486" stroke="#7C5E3A" strokeWidth="2.2" />
+                  <text x="1191" y="824" fontSize="17" fontWeight="700" fill="#4A3826" textAnchor="middle" transform="rotate(-90 1191 824)">
+                    ตู้เสื้อผ้า 2.00 ม.
+                  </text>
+                  <rect x="1168" y="928" width="56" height="86" rx="4" fill="#EDE0C8" stroke="#7C5E3A" strokeWidth="2" />
+                  <rect x="1220" y="936" width="6" height="70" rx="2" fill="#94A3B8" />
+                  <circle cx="1142" cy="971" r="18" fill="#B5AA96" stroke="#78716C" strokeWidth="1.5" />
+                  <text x="1194" y="971" fontSize="14" fontWeight="700" fill="#4A3826" textAnchor="middle" transform="rotate(-90 1194 971)">
+                    โต๊ะแป้ง
                   </text>
 
                   {/* Master Bath 1 Fixtures per A-501 */}
@@ -917,10 +926,8 @@ export default function House2DFloorPlan({
                   <line x1="235" y1="130" x2="265" y2="130" />
                   <line x1="335" y1="130" x2="400" y2="130" />
 
-                  {/* West Exterior Wall (X=0, Y=130..1020) */}
-                  <line x1="0" y1="130" x2="0" y2="175" />
-                  <line x1="0" y1="225" x2="0" y2="440" />
-                  <line x1="0" y1="490" x2="0" y2="570" />
+                  {/* West Exterior Wall (X=0, Y=130..1020) — Solid along Office (W5-1/W5-2 removed) */}
+                  <line x1="0" y1="130" x2="0" y2="570" />
                   <line x1="0" y1="620" x2="0" y2="705" />
                   <line x1="0" y1="755" x2="0" y2="1020" />
 
@@ -953,8 +960,8 @@ export default function House2DFloorPlan({
                   <line x1="270" y1="1020" x2="475" y2="1020" />
                   <line x1="595" y1="1020" x2="700" y2="1020" />
                   <line x1="790" y1="1020" x2="830" y2="1020" />
-                  <line x1="880" y1="1020" x2="1150" y2="1020" />
-                  <line x1="1200" y1="1020" x2="1400" y2="1020" />
+                  <line x1="880" y1="1020" x2="1085" y2="1020" />
+                  <line x1="1135" y1="1020" x2="1400" y2="1020" />
 
                   {/* Living/Carport & Living/Master Partition (X=800) */}
                   <line x1="800" y1="130" x2="800" y2="185" />
@@ -1116,20 +1123,6 @@ export default function House2DFloorPlan({
                     <path d="M 265 122 A 35 20 0 0 1 335 122" fill="none" stroke="#0D9488" strokeWidth="3" />
                   </g>
 
-                  {/* W5-1 */}
-                  <g data-kind="window" data-id="W5-1" className="fp2d-svg-hit">
-                    <rect x="-16" y="175" width="32" height="50" fill="transparent" />
-                    <rect x="-8" y="175" width="16" height="50" fill="#CCFBF1" stroke="#0D9488" strokeWidth="2.5" />
-                    <line x1="0" y1="175" x2="0" y2="225" stroke="#0F766E" strokeWidth="2.5" />
-                  </g>
-
-                  {/* W5-2 */}
-                  <g data-kind="window" data-id="W5-2" className="fp2d-svg-hit">
-                    <rect x="-16" y="440" width="32" height="50" fill="transparent" />
-                    <rect x="-8" y="440" width="16" height="50" fill="#CCFBF1" stroke="#0D9488" strokeWidth="2.5" />
-                    <line x1="0" y1="440" x2="0" y2="490" stroke="#0F766E" strokeWidth="2.5" />
-                  </g>
-
                   {/* W5-3 */}
                   <g data-kind="window" data-id="W5-3" className="fp2d-svg-hit">
                     <rect x="-16" y="705" width="32" height="50" fill="transparent" />
@@ -1144,11 +1137,11 @@ export default function House2DFloorPlan({
                     <line x1="830" y1="1020" x2="880" y2="1020" stroke="#0F766E" strokeWidth="2.5" />
                   </g>
 
-                  {/* W5-5 */}
+                  {/* W5-5 (Moved clear of wardrobe & vanity) */}
                   <g data-kind="window" data-id="W5-5" className="fp2d-svg-hit">
-                    <rect x="1150" y="1004" width="50" height="32" fill="transparent" />
-                    <rect x="1150" y="1012" width="50" height="16" fill="#CCFBF1" stroke="#0D9488" strokeWidth="2.5" />
-                    <line x1="1150" y1="1020" x2="1200" y2="1020" stroke="#0F766E" strokeWidth="2.5" />
+                    <rect x="1085" y="1004" width="50" height="32" fill="transparent" />
+                    <rect x="1085" y="1012" width="50" height="16" fill="#CCFBF1" stroke="#0D9488" strokeWidth="2.5" />
+                    <line x1="1085" y1="1020" x2="1135" y2="1020" stroke="#0F766E" strokeWidth="2.5" />
                   </g>
 
                   {/* W6 */}
@@ -1300,14 +1293,6 @@ export default function House2DFloorPlan({
                     <rect x="115" y="68" width="170" height="32" rx="16" fill="#0D9488" stroke="#FFFFFF" strokeWidth="2" />
                     <text x="200" y="90" fill="#FFFFFF">W4 ×3 (0.70ม.)</text>
                   </g>
-                  <g data-kind="window" data-id="W5-1" className="fp2d-svg-hit">
-                    <rect x="-136" y="185" width="122" height="30" rx="15" fill="#0D9488" stroke="#FFFFFF" strokeWidth="2" />
-                    <text x="-75" y="206" fill="#FFFFFF">W5-1 0.50</text>
-                  </g>
-                  <g data-kind="window" data-id="W5-2" className="fp2d-svg-hit">
-                    <rect x="-136" y="450" width="122" height="30" rx="15" fill="#0D9488" stroke="#FFFFFF" strokeWidth="2" />
-                    <text x="-75" y="471" fill="#FFFFFF">W5-2 0.50</text>
-                  </g>
                   <g data-kind="window" data-id="W5-3" className="fp2d-svg-hit">
                     <rect x="-136" y="715" width="122" height="30" rx="15" fill="#0D9488" stroke="#FFFFFF" strokeWidth="2" />
                     <text x="-75" y="736" fill="#FFFFFF">W5-3 0.50</text>
@@ -1317,8 +1302,8 @@ export default function House2DFloorPlan({
                     <text x="870" y="1059" fill="#FFFFFF">W5-4 0.50</text>
                   </g>
                   <g data-kind="window" data-id="W5-5" className="fp2d-svg-hit">
-                    <rect x="1120" y="1038" width="110" height="30" rx="15" fill="#0D9488" stroke="#FFFFFF" strokeWidth="2" />
-                    <text x="1175" y="1059" fill="#FFFFFF">W5-5 0.50</text>
+                    <rect x="1055" y="1038" width="110" height="30" rx="15" fill="#0D9488" stroke="#FFFFFF" strokeWidth="2" />
+                    <text x="1110" y="1059" fill="#FFFFFF">W5-5 0.50</text>
                   </g>
                   <g data-kind="window" data-id="W6" className="fp2d-svg-hit">
                     <rect x="128" y="1038" width="124" height="32" rx="16" fill="#0D9488" stroke="#FFFFFF" strokeWidth="2" />

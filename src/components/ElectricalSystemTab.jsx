@@ -15,7 +15,8 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
-  RotateCcw
+  RotateCcw,
+  Package
 } from 'lucide-react';
 import MirroredHouseSvgBase from './MirroredHouseSvgBase';
 import ImageViewerModal from './ImageViewerModal';
@@ -27,7 +28,8 @@ import {
   COMPARISON_GRAND_SUMMARY,
   NEW_ELECTRICAL_PLAN_POINTS,
   ELECTRICAL_CONFLICT_ALERTS,
-  DAILY_FLOW_ELECTRICAL_PLAN
+  DAILY_FLOW_ELECTRICAL_PLAN,
+  JUNCTION_AND_PUMP_SPECS
 } from '../data/electricalData';
 
 function buildCurvedChainPath(points, bend = 0.14) {
@@ -52,8 +54,7 @@ function buildCurvedChainPath(points, bend = 0.14) {
 const ELECTRICAL_LAYER_FILTERS = [
   { key: 'outlets', label: 'ปลั๊กไฟ (H≥0.5)' },
   { key: 'lighting', label: 'หลอดไฟ + สวิตช์' },
-  { key: 'sensors', label: 'เซนเซอร์ Auto' },
-  { key: 'heavy', label: 'MDB / แอร์ / EV' }
+  { key: 'heavy', label: 'MDB / แอร์ / J. / ปั๊ม' }
 ];
 
 export default function ElectricalSystemTab() {
@@ -69,6 +70,7 @@ export default function ElectricalSystemTab() {
   const [fsPan, setFsPan] = useState({ x: 0, y: 0 });
   const [isAuditOpen, setIsAuditOpen] = useState(false);
   const [isFlowOpen, setIsFlowOpen] = useState(false);
+  const [isJunctionOpen, setIsJunctionOpen] = useState(false);
 
   const fsDialogRef = useRef(null);
   const fsCanvasRef = useRef(null);
@@ -255,7 +257,6 @@ export default function ElectricalSystemTab() {
   const [showLayers, setShowLayers] = useState({
     outlets: true,
     lighting: true,
-    sensors: true,
     heavy: true
   });
 
@@ -325,7 +326,7 @@ export default function ElectricalSystemTab() {
                 ระบบไฟฟ้า 2D (A-701 / A-702) &amp; ปรับตามผังใหม่
               </h3>
               <p className="text-[11px] text-[var(--fp-muted)]">
-                ธีมเดียวกับผัง 2D • โยงสายหลอดไฟ ↔ สวิตช์ครบ 18 วงจร
+                ธีมเดียวกับผัง 2D • โยงสายหลอดไฟ ↔ สวิตช์ครบ 19 วงจร
               </p>
             </div>
           </div>
@@ -346,7 +347,7 @@ export default function ElectricalSystemTab() {
               <span className="text-sm font-black text-[var(--fp-fg)]">34 ชุด (H≥0.5)</span>
             </div>
             <p className="text-[10px] text-[var(--fp-muted)] truncate">
-              ไม่มีปลั๊ก 0/0.3 ม. + กล้อง WP 5 จุด
+              ทำงาน 5 • เก็บของ 5 • ครัวมี H=2.4
             </p>
           </div>
 
@@ -357,30 +358,30 @@ export default function ElectricalSystemTab() {
             <div className="flex items-baseline gap-1.5">
               <span className="text-[11px] font-bold text-stone-400 line-through">22</span>
               <ArrowRight className="w-2.5 h-2.5 text-sky-600" />
-              <span className="text-sm font-black text-[var(--fp-fg)]">21 ปุ่ม (โถง 2 ทาง)</span>
+              <span className="text-sm font-black text-[var(--fp-fg)]">22 ปุ่ม (โถง 2 ทาง)</span>
             </div>
             <p className="text-[10px] text-[var(--fp-muted)] truncate">
-              SW1 โถง ↔ SW3 หน้าห้องนอนใหญ่
+              SW1 โถง ↔ SW3 นอนใหญ่ • SW2 S×3
             </p>
           </div>
 
           <div className="p-2 rounded-xl bg-[var(--fp-sidebar)] border border-[var(--fp-border)] space-y-0.5">
             <div className="flex items-center gap-1 text-[10px] font-bold text-purple-800 dark:text-purple-300">
-              <Lightbulb className="w-3 h-3" /> โคมไฟ &amp; Auto Sensor
+              <Lightbulb className="w-3 h-3" /> โคมไฟแสงสว่าง
             </div>
             <div className="flex items-baseline gap-1.5">
               <span className="text-[11px] font-bold text-stone-400 line-through">43</span>
               <ArrowRight className="w-2.5 h-2.5 text-purple-600" />
-              <span className="text-sm font-black text-[var(--fp-fg)]">45 โคม + Auto 3</span>
+              <span className="text-sm font-black text-[var(--fp-fg)]">45 โคม + 1 LED</span>
             </div>
             <p className="text-[10px] text-[var(--fp-muted)] truncate">
-              Motion 2 จุด + Photo-Cell + หลังบ้าน
+              โคมกลมโถง/ทำงาน • ตัด Sensor ออก
             </p>
           </div>
 
           <div className="p-2 rounded-xl bg-[var(--fp-sidebar)] border border-[var(--fp-border)] space-y-0.5">
             <div className="flex items-center gap-1 text-[10px] font-bold text-emerald-800 dark:text-emerald-300">
-              <CheckCircle2 className="w-3 h-3" /> แอร์ &amp; สายสัญญาณ
+              <CheckCircle2 className="w-3 h-3" /> แอร์ &amp; กล่อง J. / ปั๊ม
             </div>
             <div className="flex items-baseline gap-1.5">
               <span className="text-[11px] font-bold text-stone-400 line-through">แอร์ 4</span>
@@ -388,7 +389,7 @@ export default function ElectricalSystemTab() {
               <span className="text-sm font-black text-[var(--fp-fg)]">แอร์ 3 + 2 LAN</span>
             </div>
             <p className="text-[10px] text-[var(--fp-muted)] truncate">
-              ตัดแอร์เก็บของ • ท่อ Fiber + 2 CAT6
+              J.1–J.4 + ปั๊ม P. มุมที่ดิน + EV
             </p>
           </div>
         </div>
@@ -760,6 +761,26 @@ export default function ElectricalSystemTab() {
                                       stroke="#B45309"
                                       strokeWidth="0.03"
                                     />
+                                  ) : lt.kind === 'ceilingRound' ? (
+                                    <>
+                                      <circle
+                                        cx={lt.x}
+                                        cy={lt.y}
+                                        r="0.20"
+                                        fill="#FEF9C3"
+                                        stroke="#D97706"
+                                        strokeWidth="0.045"
+                                      />
+                                      <circle
+                                        cx={lt.x}
+                                        cy={lt.y}
+                                        r="0.11"
+                                        fill="#FDE047"
+                                        stroke="#B45309"
+                                        strokeWidth="0.025"
+                                      />
+                                      <circle cx={lt.x} cy={lt.y} r="0.04" fill="#B45309" />
+                                    </>
                                   ) : lt.kind === 'pendant' ? (
                                     <>
                                       <circle
@@ -858,95 +879,60 @@ export default function ElectricalSystemTab() {
                         </g>
                       )}
 
-                      {/* 2. Heavy Loads (MDB, Aircons, WH, Pump, EV) */}
+                      {/* 2. Heavy Loads (MDB, Aircons, WH, J.1-J.4, H., Pump, EV) */}
                       {showLayers.heavy && (
                         <g>
-                          {NEW_ELECTRICAL_PLAN_POINTS.heavyLoads.map((hl) => (
-                            <g
-                              key={hl.id}
-                              data-elec-item="true"
-                              transform={`translate(${hl.x}, ${hl.y})`}
-                              style={{ cursor: 'pointer' }}
-                              onClick={() => {
-                                setActiveCircuitIds(null);
-                                setSelectedPoint({
-                                  badge: hl.id,
-                                  title: hl.label,
-                                  desc: 'อุปกรณ์ไฟฟ้ากำลัง / จุดเมนแยกเบรกเกอร์'
-                                });
-                              }}
-                            >
-                              <rect
-                                x="-0.37"
-                                y="-0.12"
-                                width="0.74"
-                                height="0.24"
-                                rx="0.06"
-                                fill={hl.color}
-                                stroke="#FFFFFF"
-                                strokeWidth="0.03"
-                              />
-                              <text
-                                x="0"
-                                y="0.04"
-                                fontSize="0.115"
-                                fill="#FFFFFF"
-                                textAnchor="middle"
-                                fontWeight="700"
+                          {NEW_ELECTRICAL_PLAN_POINTS.heavyLoads.map((hl) => {
+                            const w = hl.id.length <= 3 ? 0.50 : 0.72;
+                            return (
+                              <g
+                                key={hl.id}
+                                data-elec-item="true"
+                                transform={`translate(${hl.x}, ${hl.y})`}
+                                style={{ cursor: 'pointer' }}
+                                onClick={() => {
+                                  setActiveCircuitIds(null);
+                                  setSelectedPoint({
+                                    badge: hl.id,
+                                    title: hl.label,
+                                    desc: 'อุปกรณ์ไฟฟ้ากำลัง / กล่องพักสาย Junction / จุดเมนแยกเบรกเกอร์'
+                                  });
+                                }}
                               >
-                                {hl.id}
-                              </text>
-                              <rect x="-0.44" y="-0.19" width="0.88" height="0.38" fill="transparent" />
-                            </g>
-                          ))}
+                                <rect
+                                  x={-w / 2}
+                                  y="-0.11"
+                                  width={w}
+                                  height="0.22"
+                                  rx="0.055"
+                                  fill={hl.color}
+                                  stroke="#FFFFFF"
+                                  strokeWidth="0.028"
+                                />
+                                <text
+                                  x="0"
+                                  y="0.038"
+                                  fontSize="0.11"
+                                  fill="#FFFFFF"
+                                  textAnchor="middle"
+                                  fontWeight="700"
+                                >
+                                  {hl.id}
+                                </text>
+                                <rect
+                                  x={-(w + 0.16) / 2}
+                                  y="-0.18"
+                                  width={w + 0.16}
+                                  height="0.36"
+                                  fill="transparent"
+                                />
+                              </g>
+                            );
+                          })}
                         </g>
                       )}
 
-                      {/* 3. Automation Sensors (Motion Sensor & Photo-Cell) */}
-                      {showLayers.sensors && (
-                        <g>
-                          {(NEW_ELECTRICAL_PLAN_POINTS.sensors || []).map((sn) => (
-                            <g
-                              key={sn.id}
-                              data-elec-item="true"
-                              transform={`translate(${sn.x}, ${sn.y})`}
-                              style={{ cursor: 'pointer' }}
-                              onClick={() => {
-                                setActiveCircuitIds(null);
-                                setSelectedPoint({
-                                  badge: sn.id,
-                                  title: sn.label,
-                                  desc: 'ระบบเปิด-ปิดไฟอัตโนมัติ (มีสวิตช์ Override ที่แผงหน้าบ้าน SW1)'
-                                });
-                              }}
-                            >
-                              <rect
-                                x="-0.26"
-                                y="-0.10"
-                                width="0.52"
-                                height="0.20"
-                                rx="0.10"
-                                fill="#0D9488"
-                                stroke="#FFFFFF"
-                                strokeWidth="0.028"
-                              />
-                              <text
-                                x="0"
-                                y="0.035"
-                                fontSize="0.095"
-                                fill="#FFFFFF"
-                                textAnchor="middle"
-                                fontWeight="700"
-                              >
-                                {sn.code}
-                              </text>
-                              <rect x="-0.34" y="-0.18" width="0.68" height="0.36" fill="transparent" />
-                            </g>
-                          ))}
-                        </g>
-                      )}
-
-                      {/* 4. 220V Outlets (Compact Pills with Mounting Height H=...) */}
+                      {/* 3. 220V Outlets (Compact Pills with Mounting Height H=...) */}
                       {showLayers.outlets && (
                         <g>
                           {NEW_ELECTRICAL_PLAN_POINTS.outlets.map((ot) => {
@@ -1075,7 +1061,7 @@ export default function ElectricalSystemTab() {
               <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-[var(--fp-muted)] px-1">
                 <div className="flex items-center gap-2.5 flex-wrap">
                   <span className="flex items-center gap-1">
-                    <span className="w-2.5 h-2 rounded-xs bg-[#C2410C] inline-block" /> ปลั๊กในบ้าน (H=0.5/1.1/1.2)
+                    <span className="w-2.5 h-2 rounded-xs bg-[#C2410C] inline-block" /> ปลั๊กในบ้าน (H=0.5/1.1/1.2/2.4)
                   </span>
                   <span className="flex items-center gap-1">
                     <span className="w-2.5 h-2 rounded-xs bg-[#047857] inline-block" /> ปลั๊กกันน้ำ (WP)
@@ -1087,15 +1073,67 @@ export default function ElectricalSystemTab() {
                     <span className="w-2.5 h-2.5 rounded-full bg-[#0284C7] inline-block" /> สวิตช์ + เส้นโยงวงจร
                   </span>
                   <span className="flex items-center gap-1">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#FDE047] border border-amber-800 inline-block" /> หลอดไฟ
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#FDE047] border border-amber-800 inline-block" /> ดาวน์ไลท์ / โคมกลมกลางเพดาน
                   </span>
                   <span className="flex items-center gap-1">
-                    <span className="w-2.5 h-2 rounded-xs bg-[#0D9488] inline-block" /> Auto Sensor
+                    <span className="w-2.5 h-2 rounded-xs bg-[#78716C] inline-block" /> กล่อง J.1–J.4 / P. / H.
                   </span>
                 </div>
                 <span>แตะสวิตช์/หลอดไฟเพื่อไฮไลต์เส้นโยงวงจร</span>
               </div>
             )}
+
+            {/* Collapsible Junction Boxes, Pump, Hood & EV Details */}
+            <div className="rounded-xl border border-amber-200 dark:border-amber-900/70 bg-amber-50/60 dark:bg-amber-950/20 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setIsJunctionOpen((prev) => !prev)}
+                aria-expanded={isJunctionOpen}
+                className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left text-xs font-bold text-amber-950 dark:text-amber-200 cursor-pointer"
+              >
+                <span className="flex items-center gap-1.5">
+                  <Package className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>
+                    รายละเอียดกล่อง Junction (J.1–J.4), ปั๊มน้ำ (P.), ดูดควัน (H.) &amp; EV ({JUNCTION_AND_PUMP_SPECS.length} จุด)
+                  </span>
+                </span>
+                {isJunctionOpen ? (
+                  <ChevronUp className="w-4 h-4 shrink-0" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 shrink-0" />
+                )}
+              </button>
+
+              {isJunctionOpen && (
+                <div className="px-3 pb-2.5 pt-1 space-y-1.5 border-t border-amber-200/70 dark:border-amber-900/50">
+                  {JUNCTION_AND_PUMP_SPECS.map((item) => (
+                    <div
+                      key={item.id}
+                      className="p-2 rounded-xl bg-[var(--fp-card)] border border-[var(--fp-border)] text-xs space-y-0.5"
+                    >
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-stone-950">
+                          {item.id}
+                        </span>
+                        <span className="font-bold text-[var(--fp-fg)]">{item.name}</span>
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-[var(--fp-muted)]">
+                          {item.height}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[var(--fp-muted)]">
+                        <strong className="text-[var(--fp-fg)]">ตำแหน่ง: </strong>
+                        {item.oldLoc} ➔ {item.newLoc}
+                      </p>
+                      <p className="text-[11px] text-sky-800 dark:text-sky-300">
+                        <strong>สเปกสาย/ท่อ: </strong>
+                        {item.wireSpec}
+                      </p>
+                      <p className="text-[11px] text-[var(--fp-muted)] leading-relaxed">{item.purpose}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
 
             {/* Collapsible Daily-Flow Electrical Plan (07:00-23:00) */}
             <div className="rounded-xl border border-sky-200 dark:border-sky-900/70 bg-sky-50/70 dark:bg-sky-950/20 overflow-hidden">
@@ -1108,7 +1146,7 @@ export default function ElectricalSystemTab() {
                 <span className="flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
                   <span>
-                    แผนระบบไฟตามเส้นทางชีวิตประจำวัน (07.00–23.00 น. • สวิตช์โถง 2 ทาง, Coffee Bar &amp; Motion Sensor)
+                    แผนระบบไฟตามเส้นทางชีวิตประจำวัน (07.00–23.00 น. • สวิตช์โถง 2 ทาง &amp; Coffee Bar)
                   </span>
                 </span>
                 {isFlowOpen ? (

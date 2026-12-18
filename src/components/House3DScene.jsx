@@ -707,6 +707,8 @@ export default function House3DScene({
     addWindow(7.65, wallBaseY + 1.55, 12.2, 1.35, 1.15, 0, 0x27272a, false);
     addWindow(2.0, wallBaseY + 1.85, 7.95, 0.55, 0.95, Math.PI / 2, 0x27272a, false);
     addWindow(16.0, wallBaseY + 1.85, 10.9, 0.55, 0.95, Math.PI / 2, 0x27272a, false);
+    addWindow(10.55, wallBaseY + 1.55, 12.2, 0.50, 1.55, 0, 0x27272a, false);
+    addWindow(13.10, wallBaseY + 1.55, 12.2, 0.50, 1.55, 0, 0x27272a, false);
 
     // Glass Sliding Doors (Home Office 4-Panel + Kitchen 2-Panel)
     GLASS_DOORS.forEach((g, idx) => {
@@ -894,16 +896,26 @@ export default function House3DScene({
     addBox(scene, 12.28, fl + 0.48, 11.68, 0.68, 0.14, 0.40, 0xffffff);
     addBox(scene, 11.85, fl + 0.26, 10.52, 2.08, 0.42, 1.28, 0xa8a29e);
     addBox(scene, 11.85, fl + 0.24, 9.55, 1.55, 0.40, 0.44, 0xf3ede2, { castShadow: true });
-    addBox(scene, 13.86, fl + 1.32, 10.68, 0.70, 2.62, 2.85, 0xc79560, { map: woodTex, castShadow: true });
+    addBox(scene, 13.88, fl + 1.32, 10.24, 0.66, 2.62, 2.00, 0xc79560, { map: woodTex, castShadow: true });
+    // Dressing Table + Mirror + Stool (South of 2.00m Wardrobe)
+    addBox(scene, 13.94, fl + 0.37, 11.68, 0.55, 0.74, 0.86, 0xede0c8, { map: woodTex, castShadow: true });
+    addBox(scene, 14.19, fl + 1.25, 11.68, 0.04, 0.95, 0.68, 0xd8f3ff, { physical: true, roughness: 0.05 });
+    addBox(scene, 13.45, fl + 0.22, 11.68, 0.38, 0.44, 0.38, 0x78716c);
     addBox(scene, 11.95, fl + 0.28, 7.98, 1.85, 0.52, 0.36, 0xc79560, { map: woodTex, castShadow: true });
 
-    // Home Office
-    addBox(scene, 4.15, fl + 0.72, 5.05, 1.65, 0.06, 0.78, 0xd4a373, { map: woodTex, castShadow: true });
-    addBox(scene, 3.42, fl + 0.36, 5.05, 0.08, 0.70, 0.68, 0x52525b);
-    addBox(scene, 4.88, fl + 0.36, 5.05, 0.08, 0.70, 0.68, 0x52525b);
-    addBox(scene, 4.15, fl + 0.98, 4.88, 0.82, 0.38, 0.04, 0x111827, { physical: true, roughness: 0.15 });
-    addBox(scene, 4.15, fl + 0.42, 5.68, 0.54, 0.10, 0.52, 0x78716c);
-    addBox(scene, 4.15, fl + 0.78, 5.92, 0.50, 0.68, 0.08, 0x78716c);
+    // Home Office: 2 Parallel Back-to-Back Desks Facing North-South
+    addBox(scene, 4.25, fl + 0.72, 4.90, 1.60, 0.06, 0.70, 0xd4a373, { map: woodTex, castShadow: true });
+    addBox(scene, 4.25, fl + 0.72, 5.60, 1.60, 0.06, 0.70, 0xd4a373, { map: woodTex, castShadow: true });
+    addBox(scene, 3.52, fl + 0.36, 5.25, 0.08, 0.70, 1.36, 0x52525b);
+    addBox(scene, 4.98, fl + 0.36, 5.25, 0.08, 0.70, 1.36, 0x52525b);
+    addBox(scene, 4.25, fl + 0.98, 5.10, 0.80, 0.38, 0.04, 0x111827, { physical: true, roughness: 0.15 });
+    addBox(scene, 4.25, fl + 0.98, 5.40, 0.80, 0.38, 0.04, 0x111827, { physical: true, roughness: 0.15 });
+    // North Desk Chair (facing South)
+    addBox(scene, 4.25, fl + 0.42, 4.25, 0.52, 0.10, 0.50, 0x78716c);
+    addBox(scene, 4.25, fl + 0.78, 4.02, 0.48, 0.68, 0.08, 0x78716c);
+    // South Desk Chair (facing North)
+    addBox(scene, 4.25, fl + 0.42, 6.25, 0.52, 0.10, 0.50, 0x78716c);
+    addBox(scene, 4.25, fl + 0.78, 6.48, 0.48, 0.68, 0.08, 0x78716c);
     addBox(scene, 2.30, fl + 1.32, 5.25, 0.45, 2.62, 3.65, 0xc79560, { map: woodTex, castShadow: true });
     addBox(scene, 2.53, fl + 2.52, 5.25, 0.03, 0.04, 3.55, 0xfef08a, { emissive: 0xfde047, emissiveIntensity: 0.9 });
 
