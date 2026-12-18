@@ -6,13 +6,15 @@ import {
   ZoomIn,
   Maximize2,
   Minimize2,
-  RotateCcw
+  RotateCcw,
+  Download
 } from 'lucide-react';
 import {
   FLOOR_PLAN_2D_DOORS,
   FLOOR_PLAN_2D_WINDOWS,
   FLOOR_PLAN_2D_ROOMS
 } from '../data/floorPlan2DData';
+import { exportSvgToJpeg } from '../utils/exportSvgToJpeg';
 
 const SCHEDULE_TABS = [
   { id: 'doors', label: 'ประตู (8+1)' },
@@ -116,12 +118,14 @@ export default function House2DFloorPlan({
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
   const [zoomPct, setZoomPct] = useState(100);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [fsScale, setFsScale] = useState(1);
   const [fsPan, setFsPan] = useState({ x: 0, y: 0 });
   const [selectedEntity, setSelectedEntity] = useState({ kind: 'room', id: 'room_living' });
   const [scheduleTab, setScheduleTab] = useState('doors');
 
   const schedTabRefs = useRef({});
+  const svgRef = useRef(null);
   const fsDialogRef = useRef(null);
   const fsCanvasRef = useRef(null);
   const usedNativeFsRef = useRef(false);
@@ -148,6 +152,21 @@ export default function House2DFloorPlan({
     setFsScale(1);
     setFsPan({ x: 0, y: 0 });
   }, []);
+
+  const handleExportJpeg = async () => {
+    if (!svgRef.current || isExporting) return;
+    setIsExporting(true);
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      await exportSvgToJpeg(svgRef.current, {
+        filename: `floorplan-2d-${viewMode}-${today}.jpg`,
+        backgroundColor: '#FCFBF7',
+        title: `ผังพื้นบ้าน 2D (${viewMode === 'house' ? 'เฉพาะตัวบ้าน' : 'ทั้งแปลงที่ดิน 26.22 × 14.45 ม.'})`
+      });
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   const enterFullscreen = () => {
     const dlg = fsDialogRef.current;
@@ -462,6 +481,18 @@ export default function House2DFloorPlan({
 
             <button
               type="button"
+              onClick={handleExportJpeg}
+              disabled={isExporting}
+              className="h-7 px-2 rounded-lg border border-[var(--fp-border)] bg-[var(--fp-card)] text-[var(--fp-fg)] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+              aria-label="บันทึกผัง 2D เป็น JPEG"
+              title="บันทึกรูปผัง 2D ความละเอียดสูง (JPEG)"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{isExporting ? '...' : 'JPEG'}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={enterFullscreen}
               className="h-7 px-2.5 rounded-lg bg-stone-900 dark:bg-amber-500 text-white dark:text-stone-950 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shadow-xs"
               aria-label="เปิดผัง 2D เต็มจอ"
@@ -568,6 +599,18 @@ export default function House2DFloorPlan({
 
                       <button
                         type="button"
+                        onClick={handleExportJpeg}
+                        disabled={isExporting}
+                        className="h-7 px-2 rounded-lg border border-[var(--fp-border)] bg-[var(--fp-card)] text-[var(--fp-fg)] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                        aria-label="บันทึกผัง 2D เป็น JPEG"
+                        title="บันทึกรูปผัง 2D ความละเอียดสูง (JPEG)"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>{isExporting ? '...' : 'JPEG'}</span>
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={exitFullscreen}
                         className="h-7 px-2.5 rounded-lg bg-stone-900 dark:bg-amber-500 text-white dark:text-stone-950 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
                         aria-label="ปิดเต็มจอ"
@@ -638,6 +681,7 @@ export default function House2DFloorPlan({
                 >
                   {/* Scale: 100 SVG units = 1.00 meter. Origin (0,0) = North-West corner of 14.00 x 10.20 m house */}
                   <svg
+                    ref={svgRef}
                     viewBox={svgViewBox}
                     preserveAspectRatio="xMidYMid meet"
                     className={

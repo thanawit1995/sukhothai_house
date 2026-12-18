@@ -16,10 +16,12 @@ import {
   ChevronUp,
   Clock,
   RotateCcw,
-  Package
+  Package,
+  Download
 } from 'lucide-react';
 import MirroredHouseSvgBase from './MirroredHouseSvgBase';
 import ImageViewerModal from './ImageViewerModal';
+import { exportSvgToJpeg } from '../utils/exportSvgToJpeg';
 import {
   OFFICIAL_ELECTRICAL_META,
   NEW_HOUSE_ELECTRICAL_HEIGHTS,
@@ -54,6 +56,7 @@ function buildCurvedChainPath(points, bend = 0.14) {
 const ELECTRICAL_LAYER_FILTERS = [
   { key: 'outlets', label: 'ปลั๊กไฟ (H≥0.5)' },
   { key: 'lighting', label: 'หลอดไฟ + สวิตช์' },
+  { key: 'lan', label: 'ช่อง LAN / เน็ต' },
   { key: 'heavy', label: 'MDB / แอร์ / J. / ปั๊ม' }
 ];
 
@@ -64,14 +67,17 @@ export default function ElectricalSystemTab() {
   const [activeSubView, setActiveSubView] = useState('compare'); // 'compare' | 'official'
   const [selectedPoint, setSelectedPoint] = useState(null);
   const [activeCircuitIds, setActiveCircuitIds] = useState(null);
+  const [lanSelected, setLanSelected] = useState(false);
   const [viewingImage, setViewingImage] = useState(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [fsScale, setFsScale] = useState(1);
   const [fsPan, setFsPan] = useState({ x: 0, y: 0 });
   const [isAuditOpen, setIsAuditOpen] = useState(false);
   const [isFlowOpen, setIsFlowOpen] = useState(false);
   const [isJunctionOpen, setIsJunctionOpen] = useState(false);
 
+  const svgRef = useRef(null);
   const fsDialogRef = useRef(null);
   const fsCanvasRef = useRef(null);
   const usedNativeFsRef = useRef(false);
@@ -257,6 +263,7 @@ export default function ElectricalSystemTab() {
   const [showLayers, setShowLayers] = useState({
     outlets: true,
     lighting: true,
+    lan: true,
     heavy: true
   });
 
@@ -266,14 +273,33 @@ export default function ElectricalSystemTab() {
       if (key === 'lighting' && !nextVal) {
         setActiveCircuitIds(null);
       }
+      if (key === 'lan' && !nextVal) {
+        setLanSelected(false);
+      }
       return { ...prev, [key]: nextVal };
     });
+  };
+
+  const handleExportJpeg = async () => {
+    if (!svgRef.current || isExporting) return;
+    setIsExporting(true);
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      await exportSvgToJpeg(svgRef.current, {
+        filename: `electrical-plan-2d-${viewMode}-${today}.jpg`,
+        backgroundColor: '#FCFBF7',
+        title: `ผังระบบไฟฟ้า & LAN CAT6 บ้าน 1 ชั้น (${viewMode === 'house' ? 'เฉพาะตัวบ้าน' : 'ทั้งแปลงที่ดิน'})`
+      });
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   const selectSwitch = (sw) => {
     const matchedCircuits = (NEW_ELECTRICAL_PLAN_POINTS.lightingCircuits || []).filter((c) =>
       c.switchIds.includes(sw.id)
     );
+    setLanSelected(false);
     setActiveCircuitIds(matchedCircuits.length > 0 ? matchedCircuits.map((c) => c.id) : null);
     setSelectedPoint({
       badge: `${sw.id} • ${sw.code}`,
@@ -289,6 +315,7 @@ export default function ElectricalSystemTab() {
     const circuit = (NEW_ELECTRICAL_PLAN_POINTS.lightingCircuits || []).find(
       (c) => c.id === lt.circuitId
     );
+    setLanSelected(false);
     setActiveCircuitIds(lt.circuitId ? [lt.circuitId] : null);
     setSelectedPoint({
       badge: lt.id,
@@ -296,6 +323,16 @@ export default function ElectricalSystemTab() {
       desc: circuit
         ? `เชื่อมสายไปยังสวิตช์ ${circuit.switchIds.join(' ↔ ')} (${circuit.label})`
         : 'โคมไฟแสงสว่างฝังฝ้า/กิ่ง'
+    });
+  };
+
+  const selectLan = (lp) => {
+    setActiveCircuitIds(null);
+    setLanSelected(true);
+    setSelectedPoint({
+      badge: `${lp.id} • ${lp.height}`,
+      title: `${lp.room}: ${lp.label}`,
+      desc: 'เดินท่อร้อยสาย LAN CAT6 จากจุด Modem ใต้แอร์ AIR-2 ไปโถงรับแขก (LAN1) & ห้องนอนใหญ่ (LAN2) เผื่อต่อ Mesh Wi-Fi 6'
     });
   };
 
@@ -307,6 +344,7 @@ export default function ElectricalSystemTab() {
     if (!e.target?.closest?.('[data-elec-item="true"]')) {
       setSelectedPoint(null);
       setActiveCircuitIds(null);
+      setLanSelected(false);
     }
   };
 
@@ -389,7 +427,7 @@ export default function ElectricalSystemTab() {
               <span className="text-sm font-black text-[var(--fp-fg)]">แอร์ 3 + 2 LAN</span>
             </div>
             <p className="text-[10px] text-[var(--fp-muted)] truncate">
-              J.1–J.4 + ปั๊ม P. มุมที่ดิน + EV
+              J.1–J.4 + ปั๊ม P. + ดูดควัน H. (ไม่มี EV)
             </p>
           </div>
         </div>
@@ -483,6 +521,18 @@ export default function ElectricalSystemTab() {
                   +
                 </button>
               </div>
+
+              <button
+                type="button"
+                onClick={handleExportJpeg}
+                disabled={isExporting}
+                className="h-7 px-2.5 rounded-lg border border-[var(--fp-border)] bg-[var(--fp-card)] text-[var(--fp-fg)] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shadow-xs disabled:opacity-50"
+                title="บันทึกรูปผังระบบไฟความละเอียดสูง (JPEG)"
+                aria-label="บันทึกผังระบบไฟเป็น JPEG"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>{isExporting ? 'กำลังสร้าง...' : 'JPEG'}</span>
+              </button>
 
               <button
                 type="button"
@@ -596,8 +646,19 @@ export default function ElectricalSystemTab() {
                         </button>
                         <button
                           type="button"
+                          onClick={handleExportJpeg}
+                          disabled={isExporting}
+                          className="h-7 px-2 rounded-lg border border-[var(--fp-border)] bg-[var(--fp-card)] text-[var(--fp-fg)] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ml-1 disabled:opacity-50"
+                          title="บันทึก JPEG ความละเอียดสูง"
+                          aria-label="บันทึกผังระบบไฟเป็น JPEG"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>{isExporting ? '...' : 'JPEG'}</span>
+                        </button>
+                        <button
+                          type="button"
                           onClick={exitFullscreen}
-                          className="h-7 px-2.5 rounded-lg bg-stone-900 dark:bg-amber-500 text-white dark:text-stone-950 font-bold inline-flex items-center gap-1 cursor-pointer ml-1"
+                          className="h-7 px-2.5 rounded-lg bg-stone-900 dark:bg-amber-500 text-white dark:text-stone-950 font-bold inline-flex items-center gap-1 cursor-pointer"
                         >
                           <Minimize2 className="w-3.5 h-3.5" />
                           <span>ปิด</span>
@@ -660,6 +721,7 @@ export default function ElectricalSystemTab() {
                     }
                   >
                     <MirroredHouseSvgBase
+                      svgRef={svgRef}
                       viewMode={viewMode}
                       theme="blueprint"
                       onClick={handleSvgBackgroundClick}
@@ -848,7 +910,7 @@ export default function ElectricalSystemTab() {
                         </g>
                       )}
 
-                      {/* 2. Heavy Loads (MDB, Aircons, WH, J.1-J.4, H., Pump, EV) */}
+                      {/* 2. Heavy Loads (MDB, Aircons, WH, J.1-J.4, H., Pump) */}
                       {showLayers.heavy && (
                         <g>
                           {NEW_ELECTRICAL_PLAN_POINTS.heavyLoads.map((hl) => {
@@ -861,6 +923,7 @@ export default function ElectricalSystemTab() {
                                 style={{ cursor: 'pointer' }}
                                 onClick={() => {
                                   setActiveCircuitIds(null);
+                                  setLanSelected(false);
                                   setSelectedPoint({
                                     badge: hl.id,
                                     title: hl.label,
@@ -901,6 +964,67 @@ export default function ElectricalSystemTab() {
                         </g>
                       )}
 
+                      {/* 2.5 LAN CAT6 Routing & Modem / Mesh Wall Jacks */}
+                      {showLayers.lan && (
+                        <g>
+                          <g pointerEvents="none">
+                            {(NEW_ELECTRICAL_PLAN_POINTS.lanRoutes || []).map((route) => (
+                              <path
+                                key={route.id}
+                                d={buildCurvedChainPath(route.points, route.bend ?? 0.12)}
+                                fill="none"
+                                stroke={route.color}
+                                strokeWidth={lanSelected ? '0.068' : '0.038'}
+                                strokeDasharray="0.16 0.08"
+                                strokeLinecap="round"
+                                opacity={lanSelected ? 0.96 : 0.72}
+                              />
+                            ))}
+                          </g>
+                          {(NEW_ELECTRICAL_PLAN_POINTS.lanPoints || []).map((lp) => {
+                            const w = lp.mapTag.length >= 6 ? 0.56 : 0.50;
+                            const h = 0.21;
+                            return (
+                              <g
+                                key={lp.id}
+                                data-elec-item="true"
+                                transform={`translate(${lp.x}, ${lp.y})`}
+                                style={{ cursor: 'pointer' }}
+                                onClick={() => selectLan(lp)}
+                              >
+                                <rect
+                                  x={-w / 2}
+                                  y={-h / 2}
+                                  width={w}
+                                  height={h}
+                                  rx="0.05"
+                                  fill="#4F46E5"
+                                  stroke="#FFFFFF"
+                                  strokeWidth="0.028"
+                                />
+                                <text
+                                  x="0"
+                                  y="0.038"
+                                  fontSize="0.10"
+                                  fill="#FFFFFF"
+                                  textAnchor="middle"
+                                  fontWeight="700"
+                                >
+                                  {lp.mapTag}
+                                </text>
+                                <rect
+                                  x={-(w + 0.16) / 2}
+                                  y={-(h + 0.16) / 2}
+                                  width={w + 0.16}
+                                  height={h + 0.16}
+                                  fill="transparent"
+                                />
+                              </g>
+                            );
+                          })}
+                        </g>
+                      )}
+
                       {/* 3. 220V Outlets (Compact Pills with Mounting Height H=...) */}
                       {showLayers.outlets && (
                         <g>
@@ -922,6 +1046,7 @@ export default function ElectricalSystemTab() {
                                 style={{ cursor: 'pointer' }}
                                 onClick={() => {
                                   setActiveCircuitIds(null);
+                                  setLanSelected(false);
                                   setSelectedPoint({
                                     badge: `${ot.id} • ${ot.height}`,
                                     title: `${ot.room}: ${ot.label}`,
@@ -987,6 +1112,7 @@ export default function ElectricalSystemTab() {
                           onClick={() => {
                             setSelectedPoint(null);
                             setActiveCircuitIds(null);
+                            setLanSelected(false);
                           }}
                           className="text-[11px] text-stone-500 hover:underline shrink-0 cursor-pointer"
                         >
@@ -1020,6 +1146,7 @@ export default function ElectricalSystemTab() {
                   onClick={() => {
                     setSelectedPoint(null);
                     setActiveCircuitIds(null);
+                    setLanSelected(false);
                   }}
                   className="text-[11px] text-[var(--fp-muted)] hover:underline px-2 shrink-0 cursor-pointer"
                 >
@@ -1039,6 +1166,9 @@ export default function ElectricalSystemTab() {
                     <span className="w-2.5 h-2 rounded-xs bg-[#6D28D9] inline-block" /> ปลั๊กกล้อง (H=2.7–2.8)
                   </span>
                   <span className="flex items-center gap-1">
+                    <span className="w-2.5 h-2 rounded-xs bg-[#4F46E5] inline-block" /> ช่อง LAN / Modem + สาย CAT6
+                  </span>
+                  <span className="flex items-center gap-1">
                     <span className="w-2.5 h-2.5 rounded-full bg-[#0284C7] inline-block" /> สวิตช์ + เส้นโยงวงจร
                   </span>
                   <span className="flex items-center gap-1">
@@ -1052,7 +1182,7 @@ export default function ElectricalSystemTab() {
               </div>
             )}
 
-            {/* Collapsible Junction Boxes, Pump, Hood & EV Details */}
+            {/* Collapsible Junction Boxes, Pump & Hood Details */}
             <div className="rounded-xl border border-amber-200 dark:border-amber-900/70 bg-amber-50/60 dark:bg-amber-950/20 overflow-hidden">
               <button
                 type="button"
@@ -1063,7 +1193,7 @@ export default function ElectricalSystemTab() {
                 <span className="flex items-center gap-1.5">
                   <Package className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                   <span>
-                    รายละเอียดกล่อง Junction (J.1–J.4), ปั๊มน้ำ (P.), ดูดควัน (H.) &amp; EV ({JUNCTION_AND_PUMP_SPECS.length} จุด)
+                    รายละเอียดกล่อง Junction (J.1–J.4), ปั๊มน้ำ (P.) &amp; ดูดควัน (H.) ({JUNCTION_AND_PUMP_SPECS.length} จุด)
                   </span>
                 </span>
                 {isJunctionOpen ? (

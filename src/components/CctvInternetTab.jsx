@@ -11,9 +11,11 @@ import {
   Pause,
   ClipboardList,
   AlertTriangle,
-  CheckCircle2
+  CheckCircle2,
+  Download
 } from 'lucide-react';
 import MirroredHouseSvgBase from './MirroredHouseSvgBase';
+import { exportSvgToJpeg } from '../utils/exportSvgToJpeg';
 const House3DScene = lazy(() => import('./House3DScene'));
 import {
   MODEL_SPECS,
@@ -63,6 +65,22 @@ export default function CctvInternetTab({ isWide = false }) {
   const [cursorCoords, setCursorCoords] = useState({ x: 0, y: 0 });
   const [sideListTab, setSideListTab] = useState('people'); // 'people' | 'wifi'
   const [summaryTab, setSummaryTab] = useState('equip'); // 'equip' | 'spec' | 'isp'
+  const [isExporting, setIsExporting] = useState(false);
+
+  const handleExportJpeg = async () => {
+    if (!svgRef.current || isExporting) return;
+    setIsExporting(true);
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      await exportSvgToJpeg(svgRef.current, {
+        filename: `cctv-network-plan-2d-${today}.jpg`,
+        backgroundColor: '#F8F6F1',
+        title: 'ผังระบบกล้อง CCTV (Tapo 5 จุด) & อินเทอร์เน็ต Mesh Wi-Fi 6'
+      });
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   // Visibility layers
   const [layers, setLayers] = useState({
@@ -450,9 +468,22 @@ export default function CctvInternetTab({ isWide = false }) {
                   <span className="font-bold text-stone-700 dark:text-stone-200">
                     🎯 ลากย้ายกล้อง • ลากจุดขาวหมุนมุม • ลาก Router/Mesh ได้ทันที
                   </span>
-                  <span className="font-mono text-stone-400">
-                    X: {cursorCoords.x.toFixed(2)} ม., Y: {cursorCoords.y.toFixed(2)} ม.
-                  </span>
+                  <div className="flex items-center gap-2 ml-auto">
+                    <span className="font-mono text-stone-400">
+                      X: {cursorCoords.x.toFixed(2)} ม., Y: {cursorCoords.y.toFixed(2)} ม.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleExportJpeg}
+                      disabled={isExporting}
+                      className="px-2 py-1 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-700 dark:text-stone-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      title="บันทึกรูปผัง CCTV & Mesh Wi-Fi ความละเอียดสูง (JPEG)"
+                      aria-label="บันทึกผัง CCTV เป็น JPEG"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>{isExporting ? 'กำลังสร้าง...' : 'JPEG'}</span>
+                    </button>
+                  </div>
                 </div>
 
                 {placePersonMode && (

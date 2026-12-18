@@ -8,13 +8,13 @@ export const MODEL_SPECS = {
   C230: { label: 'Tapo C230', short: 'C230', fov: 108, color: '#D97706', desc: '3K 5MP Indoor 360°', zone: 'interior', canPan: true, h500Channels: 1 }
 };
 
-// Core Hub Location in Home Office (Tapo H500 + Samsung 870 EVO 2TB + CyberPower BU800E UPS)
-export const HUB_CORE_POS = { x: 2.65, y: 3.85 };
+// Core Hub Location in Home Office (Under AIR-2: Tapo H500 + ISP Modem + UPS)
+export const HUB_CORE_POS = { x: 4.05, y: 6.95 };
 
-// ISP Main Wi-Fi 6 Router (Home Office) + 1x Mesh Wi-Fi 6 Satellite Node (Master Bedroom TV Wall H=1.20m)
+// ISP Main Modem/Router (Under AIR-2 in Home Office) + 1x Mesh Wi-Fi 6 Satellite Node (Master Bedroom TV Wall H=1.20m)
 export const RECOMMENDED_MESH = [
-  { id: 'R1', name: 'ISP Router หลัก (ห้องทำงาน H=0.75-1.20ม.)', short: 'Router หลัก', x: 3.55, y: 4.15, role: 'main', color: '#4F46E5' },
-  { id: 'M1', name: 'Mesh 1 ตัวลูก (ห้องนอนใหญ่ H=1.20ม.)', short: 'Mesh ห้องนอน', x: 12.15, y: 8.15, role: 'satellite', color: '#7C3AED' }
+  { id: 'R1', name: 'ISP Modem/Router หลัก (ห้องทำงานใต้ AIR-2)', short: 'Modem หลัก', x: 4.05, y: 6.80, role: 'main', color: '#4F46E5' },
+  { id: 'M1', name: 'Mesh 1 ตัวลูก (ห้องนอนใหญ่ H=1.20ม.)', short: 'Mesh ห้องนอน', x: 12.88, y: 8.05, role: 'satellite', color: '#7C3AED' }
 ];
 
 // Recommended Tapo Wi-Fi Cameras (5 Devices = 6 Streams, C3-4 uses Dual-Lens C545D)
@@ -239,8 +239,8 @@ export const NEW_PLAN_ROOMS = [
     image: './images/project_contemporary_house.png',
     highlights: [
       'จอดรถยนต์ 2 คันสบาย ตรงแนวประตูรั้วเลื่อนบานเดี่ยวกว้าง 6.00 ม.',
-      'เตรียมจุด EV Charger และท่อไฟมอเตอร์ประตูรั้วเลื่อนไฟฟ้า',
-      'กล้อง C2 (Tapo C320WS) คุมท้ายรถ เฉลียง และประตูเข้าบ้านตลอด 24/7'
+      'เตรียมท่อไฟมอเตอร์ประตูรั้วเลื่อนไฟฟ้าและปลั๊กกันน้ำ WP ในโรงจอดรถ',
+      'กล้อง C1 และ C2 (Tapo C320WS) คุมรั้ว ท้ายรถ เฉลียง และประตูเข้าบ้านตลอด 24/7'
     ]
   },
   {
