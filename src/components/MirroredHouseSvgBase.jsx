@@ -247,15 +247,19 @@ export default function MirroredHouseSvgBase({
           </text>
           <rect x="2.14" y="9.00" width="0.50" height="2.85" fill="#D6CFC2" stroke="#9E9587" strokeWidth="0.04" />
 
-          {/* Master Bed, TV Console, Dressing Table (North) + Wardrobe 2.00m (South) along Bathroom 1 West Wall */}
+          {/* Master Bed, TV Console, Wardrobe 1.00m + 2.00m (Bath 1 West Wall) & Dressing Table (Bath 1 Alcove East) */}
           <rect x="10.85" y="9.95" width="1.95" height="2.12" fill="#EAE3D5" stroke="#B5A893" strokeWidth="0.04" rx="0.08" />
           <rect x="10.95" y="7.82" width="1.85" height="0.38" fill="#C9A87C" stroke="#8B6F4E" strokeWidth="0.04" rx="0.04" />
-          <rect x="13.68" y="9.24" width="0.56" height="0.88" fill="#EDE0C8" stroke="#8B6F4E" strokeWidth="0.04" rx="0.04" />
-          <circle cx="13.42" cy="9.68" r="0.18" fill="#A99E84" />
-          <rect x="13.58" y="10.16" width="0.66" height="2.00" fill="#C9A87C" stroke="#8B6F4E" strokeWidth="0.05" rx="0.04" />
-          <text x="13.91" y="11.16" fontSize="0.22" fill="#4A3826" textAnchor="middle" fontWeight="600" transform="rotate(-90 13.91 11.16)">
+          <rect x="13.58" y="9.22" width="0.66" height="0.96" fill="#DEC198" stroke="#8B6F4E" strokeWidth="0.04" rx="0.04" />
+          <text x="13.91" y="9.70" fontSize="0.20" fill="#4A3826" textAnchor="middle" fontWeight="600" transform="rotate(-90 13.91 9.70)">
+            ตู้ 1.0ม.
+          </text>
+          <rect x="13.58" y="10.20" width="0.66" height="1.96" fill="#C9A87C" stroke="#8B6F4E" strokeWidth="0.05" rx="0.04" />
+          <text x="13.91" y="11.18" fontSize="0.22" fill="#4A3826" textAnchor="middle" fontWeight="600" transform="rotate(-90 13.91 11.18)">
             ตู้เสื้อผ้า 2.00 ม.
           </text>
+          <rect x="15.44" y="7.86" width="0.52" height="0.92" fill="#EDE0C8" stroke="#8B6F4E" strokeWidth="0.04" rx="0.04" />
+          <circle cx="15.16" cy="8.32" r="0.17" fill="#A99E84" />
 
           {/* Master Bath 1 Fixtures (A-501 Mirrored: Vanity & WC East wall, Shower at South) */}
           <rect x="14.40" y="11.08" width="1.48" height="1.00" fill="none" stroke="#0284C7" strokeWidth="0.04" strokeDasharray="0.1 0.06" />

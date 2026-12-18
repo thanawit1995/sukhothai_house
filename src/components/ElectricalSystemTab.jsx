@@ -326,7 +326,7 @@ export default function ElectricalSystemTab() {
                 ระบบไฟฟ้า 2D (A-701 / A-702) &amp; ปรับตามผังใหม่
               </h3>
               <p className="text-[11px] text-[var(--fp-muted)]">
-                ธีมเดียวกับผัง 2D • โยงสายหลอดไฟ ↔ สวิตช์ครบ 18 วงจร
+                ธีมเดียวกับผัง 2D • โยงสายหลอดไฟ ↔ สวิตช์ครบ 17 วงจร
               </p>
             </div>
           </div>
@@ -358,10 +358,10 @@ export default function ElectricalSystemTab() {
             <div className="flex items-baseline gap-1.5">
               <span className="text-[11px] font-bold text-stone-400 line-through">22</span>
               <ArrowRight className="w-2.5 h-2.5 text-sky-600" />
-              <span className="text-sm font-black text-[var(--fp-fg)]">21 ปุ่ม (โถง 2 ทาง)</span>
+              <span className="text-sm font-black text-[var(--fp-fg)]">20 ปุ่ม (โถง 2 ทาง)</span>
             </div>
             <p className="text-[10px] text-[var(--fp-muted)] truncate">
-              SW1 โถง ↔ SW3 นอนใหญ่ • SW2 S×3 ผนังทึบ
+              SW1 ผนังโรงรถ ↔ SW3 ขวาประตู • SW2 S×2
             </p>
           </div>
 
@@ -372,10 +372,10 @@ export default function ElectricalSystemTab() {
             <div className="flex items-baseline gap-1.5">
               <span className="text-[11px] font-bold text-stone-400 line-through">43</span>
               <ArrowRight className="w-2.5 h-2.5 text-purple-600" />
-              <span className="text-sm font-black text-[var(--fp-fg)]">44 โคม + 1 LED</span>
+              <span className="text-sm font-black text-[var(--fp-fg)]">44 โคม</span>
             </div>
             <p className="text-[10px] text-[var(--fp-muted)] truncate">
-              โคมกลมโถง/ทำงาน • ตัดไฟหลังบ้าน/Sensor
+              โคมกลมโถง/ทำงาน • ตัด LED ตู้/หลังบ้าน
             </p>
           </div>
 
@@ -696,38 +696,7 @@ export default function ElectricalSystemTab() {
                             })}
                           </g>
 
-                          {/* 1b. Bookshelf LED Strip in Home Office (connected to c_office_led / SW2) */}
-                          <g
-                            data-elec-item="true"
-                            style={{ cursor: 'pointer' }}
-                            onClick={() =>
-                              selectLight({
-                                id: 'LED-STR',
-                                circuitId: 'c_office_led',
-                                label: 'ไฟเส้น LED ตู้หนังสือเต็มผนัง (SW2)'
-                              })
-                            }
-                          >
-                            <line
-                              x1="2.58"
-                              y1="3.5"
-                              x2="2.58"
-                              y2="7.0"
-                              stroke="#F59E0B"
-                              strokeWidth={activeCircuitsSet?.has('c_office_led') ? '0.11' : '0.065'}
-                              strokeDasharray="0.16 0.07"
-                              opacity={
-                                activeCircuitsSet
-                                  ? activeCircuitsSet.has('c_office_led')
-                                    ? 1
-                                    : 0.35
-                                  : 0.9
-                              }
-                            />
-                            <line x1="2.58" y1="3.5" x2="2.58" y2="7.0" stroke="transparent" strokeWidth="0.32" />
-                          </g>
-
-                          {/* 1c. Compact Light Fixtures */}
+                          {/* 1b. Compact Light Fixtures */}
                           <g>
                             {NEW_ELECTRICAL_PLAN_POINTS.lights.map((lt) => {
                               const isHighlighted = activeCircuitsSet?.has(lt.circuitId);
@@ -1407,7 +1376,7 @@ export default function ElectricalSystemTab() {
                       </div>
                     </td>
                     <td className="p-3">
-                      <div>เดิม 43 โคม ➔ ใหม่ 44 โคม + 1 LED</div>
+                      <div>เดิม 43 โคม ➔ ใหม่ 44 โคม</div>
                       <div className="text-[10px] font-normal text-purple-800 dark:text-purple-300 mt-0.5">
                         {COMPARISON_GRAND_SUMMARY.lights.diffText}
                       </div>

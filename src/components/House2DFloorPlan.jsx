@@ -896,16 +896,21 @@ export default function House2DFloorPlan({
                   <rect x="902" y="942" width="72" height="44" rx="6" fill="#EDE6D8" stroke="#B5A893" strokeWidth="1.5" />
                   <rect x="990" y="942" width="72" height="44" rx="6" fill="#EDE6D8" stroke="#B5A893" strokeWidth="1.5" />
                   <rect x="895" y="582" width="185" height="38" rx="4" fill="#C9A87C" stroke="#7C5E3A" strokeWidth="2" />
-                  {/* Dressing Table (North near Bath 1 door) + Parallel Wardrobe (0.66 x 2.00 m South) */}
-                  <rect x="1168" y="724" width="56" height="88" rx="4" fill="#EDE0C8" stroke="#7C5E3A" strokeWidth="2" />
-                  <rect x="1220" y="732" width="6" height="72" rx="2" fill="#94A3B8" />
-                  <circle cx="1142" cy="768" r="18" fill="#B5AA96" stroke="#78716C" strokeWidth="1.5" />
-                  <text x="1194" y="768" fontSize="14" fontWeight="700" fill="#4A3826" textAnchor="middle" transform="rotate(-90 1194 768)">
-                    โต๊ะแป้ง
+                  {/* Small Wardrobe 1.00 m (North) + Main Wardrobe 2.00 m (South) along Bath 1 West Wall */}
+                  <rect x="1158" y="722" width="66" height="96" rx="4" fill="#E0C39A" stroke="#7C5E3A" strokeWidth="2" />
+                  <text x="1191" y="770" fontSize="14" fontWeight="700" fill="#4A3826" textAnchor="middle" transform="rotate(-90 1191 770)">
+                    ตู้ 1.00 ม.
                   </text>
-                  <rect x="1158" y="816" width="66" height="200" rx="4" fill="#D6B486" stroke="#7C5E3A" strokeWidth="2.2" />
-                  <text x="1191" y="916" fontSize="17" fontWeight="700" fill="#4A3826" textAnchor="middle" transform="rotate(-90 1191 916)">
+                  <rect x="1158" y="820" width="66" height="196" rx="4" fill="#D6B486" stroke="#7C5E3A" strokeWidth="2.2" />
+                  <text x="1191" y="918" fontSize="17" fontWeight="700" fill="#4A3826" textAnchor="middle" transform="rotate(-90 1191 918)">
                     ตู้เสื้อผ้า 2.00 ม.
+                  </text>
+                  {/* Dressing Table + Mirror + Stool in Bath 1 Alcove (East Wall) */}
+                  <rect x="1344" y="586" width="52" height="92" rx="4" fill="#EDE0C8" stroke="#7C5E3A" strokeWidth="2" />
+                  <rect x="1392" y="594" width="6" height="76" rx="2" fill="#94A3B8" />
+                  <circle cx="1316" cy="632" r="17" fill="#B5AA96" stroke="#78716C" strokeWidth="1.5" />
+                  <text x="1368" y="632" fontSize="14" fontWeight="700" fill="#4A3826" textAnchor="middle" transform="rotate(-90 1368 632)">
+                    โต๊ะแป้ง
                   </text>
 
                   {/* Master Bath 1 Fixtures per A-501 */}
