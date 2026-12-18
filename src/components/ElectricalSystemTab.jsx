@@ -326,7 +326,7 @@ export default function ElectricalSystemTab() {
                 ระบบไฟฟ้า 2D (A-701 / A-702) &amp; ปรับตามผังใหม่
               </h3>
               <p className="text-[11px] text-[var(--fp-muted)]">
-                ธีมเดียวกับผัง 2D • โยงสายหลอดไฟ ↔ สวิตช์ครบ 19 วงจร
+                ธีมเดียวกับผัง 2D • โยงสายหลอดไฟ ↔ สวิตช์ครบ 18 วงจร
               </p>
             </div>
           </div>
@@ -358,10 +358,10 @@ export default function ElectricalSystemTab() {
             <div className="flex items-baseline gap-1.5">
               <span className="text-[11px] font-bold text-stone-400 line-through">22</span>
               <ArrowRight className="w-2.5 h-2.5 text-sky-600" />
-              <span className="text-sm font-black text-[var(--fp-fg)]">22 ปุ่ม (โถง 2 ทาง)</span>
+              <span className="text-sm font-black text-[var(--fp-fg)]">21 ปุ่ม (โถง 2 ทาง)</span>
             </div>
             <p className="text-[10px] text-[var(--fp-muted)] truncate">
-              SW1 โถง ↔ SW3 นอนใหญ่ • SW2 S×3
+              SW1 โถง ↔ SW3 นอนใหญ่ • SW2 S×3 ผนังทึบ
             </p>
           </div>
 
@@ -372,10 +372,10 @@ export default function ElectricalSystemTab() {
             <div className="flex items-baseline gap-1.5">
               <span className="text-[11px] font-bold text-stone-400 line-through">43</span>
               <ArrowRight className="w-2.5 h-2.5 text-purple-600" />
-              <span className="text-sm font-black text-[var(--fp-fg)]">45 โคม + 1 LED</span>
+              <span className="text-sm font-black text-[var(--fp-fg)]">44 โคม + 1 LED</span>
             </div>
             <p className="text-[10px] text-[var(--fp-muted)] truncate">
-              โคมกลมโถง/ทำงาน • ตัด Sensor ออก
+              โคมกลมโถง/ทำงาน • ตัดไฟหลังบ้าน/Sensor
             </p>
           </div>
 
@@ -1407,7 +1407,7 @@ export default function ElectricalSystemTab() {
                       </div>
                     </td>
                     <td className="p-3">
-                      <div>เดิม 43 โคม ➔ ใหม่ 44–46 โคม</div>
+                      <div>เดิม 43 โคม ➔ ใหม่ 44 โคม + 1 LED</div>
                       <div className="text-[10px] font-normal text-purple-800 dark:text-purple-300 mt-0.5">
                         {COMPARISON_GRAND_SUMMARY.lights.diffText}
                       </div>

@@ -896,11 +896,11 @@ export default function House3DScene({
     addBox(scene, 12.28, fl + 0.48, 11.68, 0.68, 0.14, 0.40, 0xffffff);
     addBox(scene, 11.85, fl + 0.26, 10.52, 2.08, 0.42, 1.28, 0xa8a29e);
     addBox(scene, 11.85, fl + 0.24, 9.55, 1.55, 0.40, 0.44, 0xf3ede2, { castShadow: true });
-    addBox(scene, 13.88, fl + 1.32, 10.24, 0.66, 2.62, 2.00, 0xc79560, { map: woodTex, castShadow: true });
-    // Dressing Table + Mirror + Stool (South of 2.00m Wardrobe)
-    addBox(scene, 13.94, fl + 0.37, 11.68, 0.55, 0.74, 0.86, 0xede0c8, { map: woodTex, castShadow: true });
-    addBox(scene, 14.19, fl + 1.25, 11.68, 0.04, 0.95, 0.68, 0xd8f3ff, { physical: true, roughness: 0.05 });
-    addBox(scene, 13.45, fl + 0.22, 11.68, 0.38, 0.44, 0.38, 0x78716c);
+    // Dressing Table + Mirror + Stool (North near Bath 1 door) & 2.00m Wardrobe (South)
+    addBox(scene, 13.94, fl + 0.37, 9.68, 0.55, 0.74, 0.88, 0xede0c8, { map: woodTex, castShadow: true });
+    addBox(scene, 14.19, fl + 1.25, 9.68, 0.04, 0.95, 0.68, 0xd8f3ff, { physical: true, roughness: 0.05 });
+    addBox(scene, 13.45, fl + 0.22, 9.68, 0.38, 0.44, 0.38, 0x78716c);
+    addBox(scene, 13.88, fl + 1.32, 11.16, 0.66, 2.62, 2.00, 0xc79560, { map: woodTex, castShadow: true });
     addBox(scene, 11.95, fl + 0.28, 7.98, 1.85, 0.52, 0.36, 0xc79560, { map: woodTex, castShadow: true });
 
     // Home Office: 2 Parallel Back-to-Back Desks Facing North-South
