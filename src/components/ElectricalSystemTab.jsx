@@ -382,7 +382,7 @@ export default function ElectricalSystemTab() {
             <div className="flex items-baseline gap-1.5">
               <span className="text-[11px] font-bold text-stone-400 line-through">27</span>
               <ArrowRight className="w-2.5 h-2.5 text-amber-600" />
-              <span className="text-sm font-black text-[var(--fp-fg)]">34 ชุด (H≥0.5)</span>
+              <span className="text-sm font-black text-[var(--fp-fg)]">{COMPARISON_GRAND_SUMMARY.outlets.newTotal} ชุด (H≥0.5)</span>
             </div>
             <p className="text-[10px] text-[var(--fp-muted)] truncate">
               ทำงาน 5 • เก็บของ 5 • ครัวมี H=2.4
@@ -1494,7 +1494,7 @@ export default function ElectricalSystemTab() {
                       รวมสุทธิทั้งบ้าน (เดิม ➔ ใหม่)
                     </th>
                     <td className="p-3">
-                      <div>เดิม 27 ชุด ➔ ใหม่ 34 ชุด</div>
+                      <div>เดิม 27 ชุด ➔ ใหม่ {COMPARISON_GRAND_SUMMARY.outlets.newTotal} ชุด</div>
                       <div className="text-[10px] font-normal text-amber-800 dark:text-amber-300 mt-0.5">
                         {COMPARISON_GRAND_SUMMARY.outlets.diffText}
                       </div>
