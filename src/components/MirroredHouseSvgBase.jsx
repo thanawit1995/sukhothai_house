@@ -243,10 +243,6 @@ export default function MirroredHouseSvgBase({
           <text x="8.50" y="11.81" fontSize="0.20" fill="#0369A1" textAnchor="middle" fontWeight="700">
             ซักผ้า
           </text>
-          <rect x="9.48" y="10.05" width="0.44" height="1.20" fill="#E8D7BE" stroke="#8B6F4E" strokeWidth="0.04" rx="0.04" />
-          <text x="9.70" y="10.55" fontSize="0.16" fill="#4A3826" textAnchor="middle" fontWeight="700" transform="rotate(-90 9.70 10.55)">
-            ตู้กาแฟ
-          </text>
 
           {/* Storage Room Racks (washer moved to kitchen) */}
           <rect x="2.14" y="9.90" width="0.48" height="1.70" fill="#D6CFC2" stroke="#9E9587" strokeWidth="0.04" />

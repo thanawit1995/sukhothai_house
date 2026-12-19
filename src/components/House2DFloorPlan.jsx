@@ -932,10 +932,6 @@ export default function House2DFloorPlan({
                   <line x1="636" y1="1010" x2="636" y2="1028" stroke="#0284C7" strokeWidth="3.5" />
                   <line x1="664" y1="1010" x2="664" y2="1028" stroke="#0F766E" strokeWidth="3.5" />
                   <text x="650" y="926" fontSize="16" fontWeight="700" fill="#0369A1" textAnchor="middle">ซักผ้า</text>
-                  {/* Coffee Bar Cabinet (East wall inside kitchen) */}
-                  <rect x="748" y="805" width="44" height="120" rx="5" fill="#E8D7BE" stroke="#7C5E3A" strokeWidth="2" />
-                  <rect x="758" y="828" width="24" height="28" rx="3" fill="#475569" stroke="#1E293B" strokeWidth="1.2" />
-                  <text x="770" y="888" fontSize="14" fontWeight="700" fill="#4A3826" textAnchor="middle" transform="rotate(-90 770 888)">ตู้กาแฟ</text>
 
                   {/* Carport: 2 Cars Outline */}
                   <rect x="865" y="85" width="190" height="430" rx="34" fill="none" stroke="#94A3B8" strokeWidth="2.5" strokeDasharray="18 10" />
@@ -1269,9 +1265,9 @@ export default function House2DFloorPlan({
                   <text x="600" y="402" fontSize="22" fontWeight="600" fill="#57534E">4.00 × 5.90 ม. (23.60 ตร.ม.)</text>
                   <text x="600" y="432" fontSize="19" fill="#78716C">ฝ้าสูง 3.00 ม. • ระดับ +0.50 ม.</text>
 
-                  <text x="588" y="828" fontSize="28" fontWeight="800" fill="#1C1917">ห้องครัวปิด</text>
-                  <text x="588" y="860" fontSize="21" fontWeight="600" fill="#57534E">4.00 × 3.00 ม. (12.00 ตร.ม.)</text>
-                  <text x="588" y="888" fontSize="15" fontWeight="600" fill="#0369A1">ย้ายน้ำดี/น้ำเสียเครื่องซักผ้ามาที่ครัว</text>
+                  <text x="610" y="828" fontSize="28" fontWeight="800" fill="#1C1917">ห้องครัวปิด</text>
+                  <text x="610" y="860" fontSize="21" fontWeight="600" fill="#57534E">4.00 × 3.00 ม. (12.00 ตร.ม.)</text>
+                  <text x="610" y="888" fontSize="15" fontWeight="600" fill="#0369A1">ย้ายน้ำดี/น้ำเสียเครื่องซักผ้ามาที่ครัว</text>
 
                   <text x="600" y="1095" fontSize="23" fontWeight="700" fill="#44403C">ลานซักล้าง / พื้นตากผ้าเดิม</text>
                   <text x="600" y="1125" fontSize="19" fill="#57534E">4.00 × 1.30 ม. (+0.10 ม.)</text>
@@ -1488,10 +1484,10 @@ export default function House2DFloorPlan({
                   <line x1="365" y1="1020" x2="365" y2="1150" stroke="#475569" strokeWidth="2" markerStart={`url(#${dimSlashSubId})`} markerEnd={`url(#${dimSlashSubId})`} />
                   <text x="315" y="1093" fontSize="19" fontWeight="700" fill="#334155" textAnchor="middle">1.30 ม.</text>
 
-                  {/* Expanded Kitchen Depth 3.00 m (interior callout, clear of coffee bar) */}
-                  <line x1="724" y1="732" x2="724" y2="1008" stroke="#1D4ED8" strokeWidth="2" strokeDasharray="8 5" markerStart={`url(#${dimSlashId})`} markerEnd={`url(#${dimSlashId})`} />
-                  <rect x="704" y="830" width="38" height="80" rx="4" fill="#EFF6FF" opacity="0.92" />
-                  <text x="730" y="870" fontSize="18" fontWeight="800" fill="#1E3A8A" textAnchor="middle" transform="rotate(-90 730 870)">3.00 ม.</text>
+                  {/* Expanded Kitchen Depth 3.00 m (interior callout) */}
+                  <line x1="762" y1="732" x2="762" y2="1008" stroke="#1D4ED8" strokeWidth="2" strokeDasharray="8 5" markerStart={`url(#${dimSlashId})`} markerEnd={`url(#${dimSlashId})`} />
+                  <rect x="742" y="830" width="38" height="80" rx="4" fill="#EFF6FF" opacity="0.92" />
+                  <text x="768" y="870" fontSize="18" fontWeight="800" fill="#1E3A8A" textAnchor="middle" transform="rotate(-90 768 870)">3.00 ม.</text>
 
                   {/* Compass Badge */}
                   <g transform="translate(-205, -155)">

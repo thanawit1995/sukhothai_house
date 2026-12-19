@@ -380,7 +380,7 @@ export default function ElectricalSystemTab() {
               <PlugZap className="w-3 h-3" /> ปลั๊กกราวด์คู่ 220V
             </div>
             <div className="flex items-baseline gap-1.5">
-              <span className="text-[11px] font-bold text-stone-400 line-through">27</span>
+              <span className="text-[11px] font-bold text-stone-400 line-through">{COMPARISON_GRAND_SUMMARY.outlets.oldTotal}</span>
               <ArrowRight className="w-2.5 h-2.5 text-amber-600" />
               <span className="text-sm font-black text-[var(--fp-fg)]">{COMPARISON_GRAND_SUMMARY.outlets.newTotal} ชุด (H≥0.5)</span>
             </div>
@@ -396,10 +396,10 @@ export default function ElectricalSystemTab() {
             <div className="flex items-baseline gap-1.5">
               <span className="text-[11px] font-bold text-stone-400 line-through">22</span>
               <ArrowRight className="w-2.5 h-2.5 text-sky-600" />
-              <span className="text-sm font-black text-[var(--fp-fg)]">20 ปุ่ม (โถง 2 ทาง)</span>
+              <span className="text-sm font-black text-[var(--fp-fg)]">{COMPARISON_GRAND_SUMMARY.switches.newTotalButtons} ปุ่ม (ทางเดียวทั้งหมด)</span>
             </div>
             <p className="text-[10px] text-[var(--fp-muted)] truncate">
-              SW1 ผนังโรงรถ ↔ SW3 ขวาประตู • SW2 S×2
+              ตัดสวิตช์ 2 ทางออกทั้งหมด • 8 แผง S
             </p>
           </div>
 
@@ -1157,7 +1157,7 @@ export default function ElectricalSystemTab() {
               <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-[var(--fp-muted)] px-1">
                 <div className="flex items-center gap-2.5 flex-wrap">
                   <span className="flex items-center gap-1">
-                    <span className="w-2.5 h-2 rounded-xs bg-[#C2410C] inline-block" /> ปลั๊กในบ้าน (H=0.5/1.1/1.2/2.4)
+                    <span className="w-2.5 h-2 rounded-xs bg-[#C2410C] inline-block" /> ปลั๊กในบ้าน (H=0.5/1.1/1.2)
                   </span>
                   <span className="flex items-center gap-1">
                     <span className="w-2.5 h-2 rounded-xs bg-[#047857] inline-block" /> ปลั๊กกันน้ำ (WP)
@@ -1245,7 +1245,7 @@ export default function ElectricalSystemTab() {
                 <span className="flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
                   <span>
-                    แผนระบบไฟตามเส้นทางชีวิตประจำวัน (07.00–23.00 น. • สวิตช์โถง 2 ทาง &amp; Coffee Bar)
+                    แผนระบบไฟตามเส้นทางชีวิตประจำวัน (07.00–23.00 น. • สวิตช์ทางเดียวทั้งหมด)
                   </span>
                 </span>
                 {isFlowOpen ? (
@@ -1350,7 +1350,7 @@ export default function ElectricalSystemTab() {
                 sheet: 'A-702',
                 title: 'ผังปลั๊กไฟฟ้า, แอร์ & งานระบบชั้นที่ 1 (ฉบับเดิม)',
                 src: './images/drawings/A-702_Power_Plan.png',
-                desc: 'แสดงปลั๊กกราวด์คู่ 21 ชุด, ปลั๊กกันน้ำ WP. 6 ชุด, TV 4 จุด, แอร์ 4 เครื่อง, WH. 2 จุด และตู้ MDB'
+                desc: 'แสดงปลั๊กกราวด์คู่ 22 ชุด, ปลั๊กกันน้ำ WP. 6 ชุด, TV 4 จุด, Internet (N) 1, แอร์ 4 เครื่อง, WH. 2 จุด และตู้ MDB'
               }
             ].map((item) => (
               <div
@@ -1428,7 +1428,7 @@ export default function ElectricalSystemTab() {
             <div className="p-2.5 rounded-xl bg-[var(--fp-sidebar)] border border-amber-200 dark:border-amber-900/70 text-xs flex items-start gap-2">
               <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
               <div className="text-[11px] text-[var(--fp-fg)] leading-relaxed">
-                <strong>ข้อสังเกตสำคัญก่อนส่งช่างไฟฟ้า:</strong> แจ้งช่างให้ <strong>Mirror (กลับซ้าย-ขวา)</strong> ผังไฟทั้งหลังจากแบบขออนุญาตเดิม แล้วติดตั้ง<strong>ปลั๊กกราวด์คู่ทั่วไปทุกจุดสูง H=0.50 ม. จากพื้นขึ้นไป</strong> จากนั้นปรับจุดปลั๊ก/สวิตช์โถง 2 ทาง (SW1↔SW3) และจุดกล้อง + Mesh Wi-Fi 6 ตามตารางด้านล่าง
+                <strong>ข้อสังเกตสำคัญก่อนส่งช่างไฟฟ้า:</strong> แจ้งช่างให้ <strong>Mirror (กลับซ้าย-ขวา)</strong> ผังไฟทั้งหลังจากแบบขออนุญาตเดิม แล้วติดตั้ง<strong>ปลั๊กกราวด์คู่ทั่วไปทุกจุดสูง H=0.50 ม. จากพื้นขึ้นไป</strong> ใช้<strong>สวิตช์ทางเดียว (S) ทั้งบ้าน ไม่มีสวิตช์ 2 ทาง</strong> และปรับจุดกล้อง + Mesh Wi-Fi 6 ตามตารางด้านล่าง
               </div>
             </div>
 
@@ -1494,7 +1494,7 @@ export default function ElectricalSystemTab() {
                       รวมสุทธิทั้งบ้าน (เดิม ➔ ใหม่)
                     </th>
                     <td className="p-3">
-                      <div>เดิม 27 ชุด ➔ ใหม่ {COMPARISON_GRAND_SUMMARY.outlets.newTotal} ชุด</div>
+                      <div>เดิม {COMPARISON_GRAND_SUMMARY.outlets.oldTotal} ชุด ➔ ใหม่ {COMPARISON_GRAND_SUMMARY.outlets.newTotal} ชุด</div>
                       <div className="text-[10px] font-normal text-amber-800 dark:text-amber-300 mt-0.5">
                         {COMPARISON_GRAND_SUMMARY.outlets.diffText}
                       </div>
@@ -1619,7 +1619,7 @@ export default function ElectricalSystemTab() {
                       รวมทั้งบ้านตามแบบขออนุญาต
                     </th>
                     <td className="p-3">
-                      ปลั๊ก 220V รวม 27 ชุด (ในบ้าน 21 + กันน้ำ WP. 6) + ปลั๊ก TV 4 + Internet (N) 1
+                      ปลั๊ก 220V รวม 28 ชุด (ในบ้าน 22 + กันน้ำ WP. 6) + ปลั๊ก TV 4 + Internet (N) 1
                     </td>
                     <td className="p-3">
                       รวม 22 ปุ่มสวิตช์ (ทางเดียว S = 10 ปุ่ม, สองทาง S2 = 12 ปุ่ม [6 คู่วงจร])

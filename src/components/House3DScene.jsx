@@ -882,10 +882,6 @@ export default function House3DScene({
     washerDoor.rotation.x = Math.PI / 2;
     washerDoor.position.set(8.50, fl + 0.48, 11.39);
     scene.add(washerDoor);
-    // Coffee Bar Cabinet (East wall inside kitchen)
-    addBox(scene, 9.70, fl + 0.43, 10.65, 0.44, 0.86, 1.20, 0xf3ede2, { castShadow: true });
-    addBox(scene, 9.70, fl + 0.88, 10.65, 0.48, 0.05, 1.24, 0xd4a373, { map: woodTex, castShadow: true });
-    addBox(scene, 9.72, fl + 1.07, 10.42, 0.28, 0.34, 0.26, 0x27272a, { metalness: 0.45, roughness: 0.25 });
 
     // Bathrooms 1 & 2
     addBox(scene, 15.15, fl + 1.05, 10.65, 1.52, 2.1, 0.04, 0xd8f3ff, { physical: true, transparent: true, opacity: 0.38, roughness: 0.08 });
