@@ -225,9 +225,9 @@ END $$;`;
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = (event) => {
+    reader.onload = async (event) => {
       const content = event.target?.result;
-      const res = StorageService.importBackup(content);
+      const res = await StorageService.importBackup(content);
       if (res.success) {
         setFeedback({ type: 'success', message: '📥 นำเข้าข้อมูลสำรองสำเร็จ ข้อมูลได้รับการอัปเดตแล้ว' });
         if (onSyncComplete) onSyncComplete(res.data);

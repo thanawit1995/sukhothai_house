@@ -65,7 +65,8 @@ export default function App() {
   const [syncStatus, setSyncStatus] = useState(() => StorageService.getSyncStatus());
   const [isSyncing, setIsSyncing] = useState(false);
 
-  // App persistent data
+  // App persistent data (hydrated from IndexedDB on mount)
+  const [isStorageReady, setIsStorageReady] = useState(false);
   const [notes, setNotes] = useState(StorageService.getNotes());
   const [stages, setStages] = useState(StorageService.getStages());
   const [expenses, setExpenses] = useState(StorageService.getExpenses());
@@ -89,36 +90,67 @@ export default function App() {
     }
   }, []);
 
-  // Background Automatic & Realtime Cloud Sync between devices
+  // Hydrate IndexedDB, migrate/compact legacy oversized photos, and start cloud sync
   useEffect(() => {
-    const handleSyncData = (serverData) => {
-      if (!serverData) return;
-      if (serverData.notes) setNotes(serverData.notes);
-      if (serverData.stages) setStages(serverData.stages);
-      if (serverData.expenses) setExpenses(serverData.expenses);
-      if (serverData.notifications) setNotifications(serverData.notifications);
+    let cancelled = false;
+    let unsubscribe = null;
+    let interval = null;
+
+    const applyLatestFromStorage = (data) => {
+      if (cancelled) return;
+      if (data?.notes) setNotes(data.notes);
+      if (data?.stages) setStages(data.stages);
+      if (data?.expenses) setExpenses(data.expenses);
+      if (data?.notifications) setNotifications(data.notifications);
       setSyncStatus(StorageService.getSyncStatus());
     };
 
-    setIsSyncing(true);
-    StorageService.pullServerSync().then((data) => {
-      handleSyncData(data);
+    const runCompaction = async () => {
+      const compactRes = await StorageService.compactOversizedImages();
+      if (!cancelled && compactRes?.changed && compactRes.data) {
+        applyLatestFromStorage(compactRes.data);
+      }
+    };
+
+    const handleSyncData = (serverData) => {
+      if (!serverData || cancelled) return;
+      applyLatestFromStorage(serverData);
+      runCompaction();
+    };
+
+    (async () => {
+      const hydrated = await StorageService.init();
+      if (cancelled) return;
+      applyLatestFromStorage(hydrated);
+      setIsStorageReady(true);
+
+      // Compact any oversized legacy images already in local storage (non-blocking)
+      runCompaction();
+
+      setIsSyncing(true);
+      const serverData = await StorageService.pullServerSync();
+      if (cancelled) return;
+      if (serverData) {
+        handleSyncData(serverData);
+      }
       setIsSyncing(false);
       setSyncStatus(StorageService.getSyncStatus());
-    });
 
-    const unsubscribe = StorageService.subscribeRealtimeSync(handleSyncData);
+      unsubscribe = StorageService.subscribeRealtimeSync(handleSyncData);
 
-    const interval = setInterval(() => {
-      StorageService.pullServerSync().then((data) => {
-        handleSyncData(data);
-        setSyncStatus(StorageService.getSyncStatus());
-      });
-    }, 4000);
+      interval = setInterval(() => {
+        StorageService.pullServerSync().then((data) => {
+          if (cancelled) return;
+          if (data) handleSyncData(data);
+          setSyncStatus(StorageService.getSyncStatus());
+        });
+      }, 4000);
+    })();
 
     return () => {
+      cancelled = true;
       if (unsubscribe) unsubscribe();
-      clearInterval(interval);
+      if (interval) clearInterval(interval);
     };
   }, []);
 
@@ -134,44 +166,44 @@ export default function App() {
     localStorage.setItem('home_view_mode', next);
   };
 
-  const handleAddNote = (newNoteData) => {
-    const updated = StorageService.addNote(newNoteData);
+  const handleAddNote = async (newNoteData) => {
+    const updated = await StorageService.addNote(newNoteData);
     setNotes(updated);
     setNotifications(StorageService.getNotifications());
   };
 
-  const handleDeleteNote = (id) => {
-    const updated = StorageService.deleteNote(id, currentUser);
+  const handleDeleteNote = async (id) => {
+    const updated = await StorageService.deleteNote(id, currentUser);
     setNotes(updated);
     setNotifications(StorageService.getNotifications());
   };
 
-  const handleUpdateNote = (id, updates) => {
-    const updated = StorageService.updateNote(id, updates, currentUser);
+  const handleUpdateNote = async (id, updates) => {
+    const updated = await StorageService.updateNote(id, updates, currentUser);
     setNotes(updated);
     setNotifications(StorageService.getNotifications());
   };
 
-  const handleUpdateStages = (newStages) => {
-    StorageService.saveStages(newStages);
+  const handleUpdateStages = async (newStages) => {
+    await StorageService.saveStages(newStages);
     setStages(newStages);
     setNotifications(StorageService.getNotifications());
   };
 
-  const handleAddExpense = (exp) => {
-    const updated = StorageService.addExpense(exp);
+  const handleAddExpense = async (exp) => {
+    const updated = await StorageService.addExpense(exp);
     setExpenses(updated);
     setNotifications(StorageService.getNotifications());
   };
 
-  const handleUpdateExpense = (id, updates) => {
-    const updated = StorageService.updateExpense(id, updates, currentUser);
+  const handleUpdateExpense = async (id, updates) => {
+    const updated = await StorageService.updateExpense(id, updates, currentUser);
     setExpenses(updated);
     setNotifications(StorageService.getNotifications());
   };
 
-  const handleDeleteExpense = (id) => {
-    const updated = StorageService.deleteExpense(id, currentUser);
+  const handleDeleteExpense = async (id) => {
+    const updated = await StorageService.deleteExpense(id, currentUser);
     setExpenses(updated);
     setNotifications(StorageService.getNotifications());
   };
@@ -272,6 +304,14 @@ export default function App() {
       directionLocked: null
     });
   };
+
+  if (!isStorageReady) {
+    return (
+      <div className="min-h-[100dvh] bg-slate-50/70 dark:bg-stone-950 text-stone-600 dark:text-stone-300 flex items-center justify-center font-sans text-xs font-semibold">
+        กำลังโหลดข้อมูลบ้าน...
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-[100dvh] bg-slate-50/70 dark:bg-stone-950 text-stone-800 dark:text-stone-100 flex flex-col font-sans antialiased selection:bg-amber-200 overflow-x-clip transition-colors duration-200">

@@ -1,4 +1,6 @@
 import { supabase, getSupabaseConfig } from './supabase';
+import { idbGetAll, idbSet } from './idb';
+import { compressDataUrl } from '../utils/imageUpload';
 
 const INITIAL_STAGES = [
   { id: '1', title: 'รังวัดที่ดิน RTK GNSS (๒๖.๒๒ x ๑๔.๔๕ ม.)', status: 'done', photo: './images/cadastral_survey.jpg', notes: 'ช่างรังวัดปักหมุดครบแล้ว แปลงหน้ากว้าง 26.22 เมตร ได้พื้นที่ ~95 ตร.ว.' },
@@ -154,6 +156,29 @@ const INITIAL_NOTIFICATIONS = [
   }
 ];
 
+const DATA_KEYS = [
+  'home_notes',
+  'home_stages',
+  'home_expenses',
+  'home_notifications',
+  'home_house_image',
+  'home_house_hotspots',
+  'home_custom_tags'
+];
+
+// Keep only small values mirrored in localStorage so the ~5 MB localStorage quota
+// stays free for settings/auth keys while IndexedDB stores large photo payloads.
+const LOCAL_MIRROR_MAX_CHARS = 120_000;
+const NOTE_IMAGE_COMPACT_THRESHOLD = 360_000;
+const SLIP_IMAGE_COMPACT_THRESHOLD = 450_000;
+
+const memoryCache = new Map();
+let idbAvailable = true;
+let initPromise = null;
+let lastLocalMutationAt = 0;
+let inFlightPushCount = 0;
+let isCompacting = false;
+
 function isQuotaExceededError(err) {
   if (!err) return false;
   return (
@@ -181,26 +206,334 @@ function safeSetStorageItem(key, value) {
   }
 }
 
-function applySyncedDataToStorage(serverData) {
+function safeRemoveLocalItem(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // ignore storage removal errors
+  }
+}
+
+function readRaw(key) {
+  if (memoryCache.has(key)) {
+    return memoryCache.get(key);
+  }
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function readJson(key, fallback) {
+  try {
+    const saved = readRaw(key);
+    return saved ? JSON.parse(saved) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+async function writeRaw(key, rawValue) {
+  const prevHad = memoryCache.has(key);
+  const prevValue = memoryCache.get(key);
+  memoryCache.set(key, rawValue);
+
+  let savedToIdb = false;
+  if (idbAvailable) {
+    try {
+      await idbSet(key, rawValue);
+      savedToIdb = true;
+    } catch (err) {
+      console.warn(`IndexedDB write failed for "${key}", falling back to localStorage:`, err);
+      if (typeof indexedDB === 'undefined' || err?.name === 'SecurityError' || err?.name === 'InvalidStateError') {
+        idbAvailable = false;
+      }
+    }
+  }
+
+  if (savedToIdb) {
+    if (rawValue.length <= LOCAL_MIRROR_MAX_CHARS) {
+      try {
+        localStorage.setItem(key, rawValue);
+      } catch {
+        // Mirror is strictly best-effort when IndexedDB succeeded
+      }
+    } else {
+      // Remove stale oversized copy so localStorage stays free for app settings
+      safeRemoveLocalItem(key);
+    }
+    return { ok: true, backend: 'idb' };
+  }
+
+  const lsRes = safeSetStorageItem(key, rawValue);
+  if (!lsRes.ok) {
+    if (prevHad) memoryCache.set(key, prevValue);
+    else memoryCache.delete(key);
+    throw lsRes.error;
+  }
+  return { ok: true, backend: 'localStorage' };
+}
+
+async function applySyncedDataToStorage(serverData) {
   if (!serverData) return;
-  if (serverData.notes) safeSetStorageItem('home_notes', JSON.stringify(serverData.notes));
-  if (serverData.stages) safeSetStorageItem('home_stages', JSON.stringify(serverData.stages));
-  if (serverData.expenses) safeSetStorageItem('home_expenses', JSON.stringify(serverData.expenses));
-  if (serverData.notifications) safeSetStorageItem('home_notifications', JSON.stringify(serverData.notifications));
-  if (serverData.houseImage) safeSetStorageItem('home_house_image', serverData.houseImage);
-  if (serverData.houseHotspots) safeSetStorageItem('home_house_hotspots', JSON.stringify(serverData.houseHotspots));
-  if (serverData.customTags) safeSetStorageItem('home_custom_tags', JSON.stringify(serverData.customTags));
+  const tasks = [];
+  if (serverData.notes) tasks.push(writeRaw('home_notes', JSON.stringify(serverData.notes)));
+  if (serverData.stages) tasks.push(writeRaw('home_stages', JSON.stringify(serverData.stages)));
+  if (serverData.expenses) tasks.push(writeRaw('home_expenses', JSON.stringify(serverData.expenses)));
+  if (serverData.notifications) tasks.push(writeRaw('home_notifications', JSON.stringify(serverData.notifications)));
+  if (serverData.houseImage) tasks.push(writeRaw('home_house_image', serverData.houseImage));
+  if (serverData.houseHotspots) tasks.push(writeRaw('home_house_hotspots', JSON.stringify(serverData.houseHotspots)));
+  if (serverData.customTags) tasks.push(writeRaw('home_custom_tags', JSON.stringify(serverData.customTags)));
+  await Promise.allSettled(tasks);
+}
+
+function shouldAcceptServerData(serverData) {
+  if (!serverData) return false;
+  if (inFlightPushCount > 0) return false;
+  if (typeof serverData.timestamp === 'number' && serverData.timestamp < lastLocalMutationAt) {
+    return false;
+  }
+  return true;
 }
 
 export const StorageService = {
+  // Hydrate memory cache from IndexedDB and migrate any legacy localStorage payloads
+  init: async () => {
+    if (initPromise) return initPromise;
+
+    initPromise = (async () => {
+      try {
+        const stored = await idbGetAll(DATA_KEYS);
+        idbAvailable = true;
+
+        for (const key of DATA_KEYS) {
+          if (stored[key] !== undefined && stored[key] !== null) {
+            memoryCache.set(key, stored[key]);
+            if (typeof stored[key] === 'string' && stored[key].length > LOCAL_MIRROR_MAX_CHARS) {
+              safeRemoveLocalItem(key);
+            }
+          } else {
+            let lsVal = null;
+            try {
+              lsVal = localStorage.getItem(key);
+            } catch {
+              lsVal = null;
+            }
+            if (lsVal !== null && lsVal !== undefined) {
+              memoryCache.set(key, lsVal);
+              try {
+                await idbSet(key, lsVal);
+                if (lsVal.length > LOCAL_MIRROR_MAX_CHARS) {
+                  safeRemoveLocalItem(key);
+                }
+              } catch (err) {
+                console.warn(`Failed to migrate "${key}" to IndexedDB:`, err);
+              }
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('IndexedDB unavailable, falling back to localStorage:', err);
+        idbAvailable = false;
+        for (const key of DATA_KEYS) {
+          try {
+            const lsVal = localStorage.getItem(key);
+            if (lsVal !== null) memoryCache.set(key, lsVal);
+          } catch {
+            // ignore
+          }
+        }
+      }
+
+      return {
+        notes: StorageService.getNotes(),
+        stages: StorageService.getStages(),
+        expenses: StorageService.getExpenses(),
+        notifications: StorageService.getNotifications(),
+        customTags: StorageService.getCustomTags()
+      };
+    })();
+
+    return initPromise;
+  },
+
+  // Re-compress any legacy oversized base64 images without deleting user data.
+  // Keeps both IndexedDB and Supabase sync payloads small and fast.
+  compactOversizedImages: async () => {
+    if (isCompacting) return { changed: false, savedBytes: 0 };
+    isCompacting = true;
+
+    try {
+      const noteImages = new Map();
+      const slipImages = new Map();
+
+      const snapshotNotes = StorageService.getNotes();
+      for (const n of snapshotNotes) {
+        for (const att of n.attachments || []) {
+          if (
+            att?.type === 'image' &&
+            typeof att.url === 'string' &&
+            att.url.startsWith('data:image/') &&
+            att.url.length > NOTE_IMAGE_COMPACT_THRESHOLD
+          ) {
+            noteImages.set(att.url, null);
+          }
+        }
+      }
+
+      const snapshotStages = StorageService.getStages();
+      for (const s of snapshotStages) {
+        if (
+          typeof s?.photo === 'string' &&
+          s.photo.startsWith('data:image/') &&
+          s.photo.length > NOTE_IMAGE_COMPACT_THRESHOLD
+        ) {
+          noteImages.set(s.photo, null);
+        }
+      }
+
+      const snapshotHouseImage = StorageService.getHouseImage();
+      if (
+        typeof snapshotHouseImage === 'string' &&
+        snapshotHouseImage.startsWith('data:image/') &&
+        snapshotHouseImage.length > NOTE_IMAGE_COMPACT_THRESHOLD
+      ) {
+        noteImages.set(snapshotHouseImage, null);
+      }
+
+      const snapshotExpenses = StorageService.getExpenses();
+      for (const exp of snapshotExpenses) {
+        if (
+          typeof exp?.slipImage === 'string' &&
+          exp.slipImage.startsWith('data:image/') &&
+          exp.slipImage.length > SLIP_IMAGE_COMPACT_THRESHOLD
+        ) {
+          slipImages.set(exp.slipImage, null);
+        }
+      }
+
+      if (noteImages.size === 0 && slipImages.size === 0) {
+        return { changed: false, savedBytes: 0 };
+      }
+
+      let savedBytes = 0;
+
+      for (const original of Array.from(noteImages.keys())) {
+        const compressed = await compressDataUrl(original, {
+          maxDim: 1280,
+          maxBytes: 220 * 1024
+        });
+        if (typeof compressed === 'string' && compressed.startsWith('data:image/') && compressed.length < original.length * 0.9) {
+          noteImages.set(original, compressed);
+          savedBytes += original.length - compressed.length;
+        } else {
+          noteImages.delete(original);
+        }
+      }
+
+      for (const original of Array.from(slipImages.keys())) {
+        const compressed = await compressDataUrl(original, {
+          maxDim: 1400,
+          maxBytes: 280 * 1024
+        });
+        if (typeof compressed === 'string' && compressed.startsWith('data:image/') && compressed.length < original.length * 0.9) {
+          slipImages.set(original, compressed);
+          savedBytes += original.length - compressed.length;
+        } else {
+          slipImages.delete(original);
+        }
+      }
+
+      if (noteImages.size === 0 && slipImages.size === 0) {
+        return { changed: false, savedBytes: 0 };
+      }
+
+      // Re-read latest state so concurrent user edits are never overwritten
+      let changed = false;
+
+      const latestNotes = StorageService.getNotes();
+      let notesChanged = false;
+      const nextNotes = latestNotes.map((n) => {
+        if (!Array.isArray(n.attachments) || n.attachments.length === 0) return n;
+        let attChanged = false;
+        const nextAtts = n.attachments.map((att) => {
+          if (att?.type === 'image' && noteImages.has(att.url)) {
+            attChanged = true;
+            return { ...att, url: noteImages.get(att.url) };
+          }
+          return att;
+        });
+        if (attChanged) {
+          notesChanged = true;
+          return { ...n, attachments: nextAtts };
+        }
+        return n;
+      });
+      if (notesChanged) {
+        await StorageService.saveNotes(nextNotes, { skipSync: true });
+        changed = true;
+      }
+
+      const latestStages = StorageService.getStages();
+      let stagesChanged = false;
+      const nextStages = latestStages.map((s) => {
+        if (typeof s?.photo === 'string' && noteImages.has(s.photo)) {
+          stagesChanged = true;
+          return { ...s, photo: noteImages.get(s.photo) };
+        }
+        return s;
+      });
+      if (stagesChanged) {
+        await StorageService.saveStages(nextStages, { skipSync: true });
+        changed = true;
+      }
+
+      const latestExpenses = StorageService.getExpenses();
+      let expensesChanged = false;
+      const nextExpenses = latestExpenses.map((exp) => {
+        if (typeof exp?.slipImage === 'string' && slipImages.has(exp.slipImage)) {
+          expensesChanged = true;
+          return { ...exp, slipImage: slipImages.get(exp.slipImage) };
+        }
+        return exp;
+      });
+      if (expensesChanged) {
+        await StorageService.saveExpenses(nextExpenses, { skipSync: true });
+        changed = true;
+      }
+
+      const latestHouseImage = StorageService.getHouseImage();
+      if (typeof latestHouseImage === 'string' && noteImages.has(latestHouseImage)) {
+        await StorageService.saveHouseImage(noteImages.get(latestHouseImage), { skipSync: true });
+        changed = true;
+      }
+
+      if (changed) {
+        lastLocalMutationAt = Date.now();
+        StorageService.triggerAutoSync();
+      }
+
+      return {
+        changed,
+        savedBytes,
+        data: {
+          notes: StorageService.getNotes(),
+          stages: StorageService.getStages(),
+          expenses: StorageService.getExpenses()
+        }
+      };
+    } catch (err) {
+      console.warn('Auto image compaction skipped:', err);
+      return { changed: false, savedBytes: 0 };
+    } finally {
+      isCompacting = false;
+    }
+  },
+
   // CUSTOM TAGS (Req 2)
   getCustomTags: () => {
-    try {
-      const saved = localStorage.getItem('home_custom_tags');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
+    return readJson('home_custom_tags', []);
   },
 
   addCustomTag: (newTag) => {
@@ -209,9 +542,10 @@ export const StorageService = {
     const cleanTag = newTag.trim();
     if (!tags.includes(cleanTag)) {
       const updated = [...tags, cleanTag];
-      const res = safeSetStorageItem('home_custom_tags', JSON.stringify(updated));
-      if (!res.ok) throw res.error;
-      StorageService.triggerAutoSync();
+      lastLocalMutationAt = Date.now();
+      writeRaw('home_custom_tags', JSON.stringify(updated))
+        .then(() => StorageService.triggerAutoSync())
+        .catch((err) => console.warn('Failed to persist custom tag:', err));
       return updated;
     }
     return tags;
@@ -220,29 +554,25 @@ export const StorageService = {
   deleteCustomTag: (tagToDelete) => {
     const tags = StorageService.getCustomTags();
     const updated = tags.filter(t => t !== tagToDelete);
-    const res = safeSetStorageItem('home_custom_tags', JSON.stringify(updated));
-    if (!res.ok) throw res.error;
-    StorageService.triggerAutoSync();
+    lastLocalMutationAt = Date.now();
+    writeRaw('home_custom_tags', JSON.stringify(updated))
+      .then(() => StorageService.triggerAutoSync())
+      .catch((err) => console.warn('Failed to delete custom tag:', err));
     return updated;
   },
 
   // NOTES
   getNotes: () => {
-    try {
-      const saved = localStorage.getItem('home_notes');
-      return saved ? JSON.parse(saved) : INITIAL_NOTES;
-    } catch {
-      return INITIAL_NOTES;
-    }
+    return readJson('home_notes', INITIAL_NOTES);
   },
 
-  saveNotes: (notes, { skipSync = false } = {}) => {
-    const res = safeSetStorageItem('home_notes', JSON.stringify(notes));
-    if (!res.ok) throw res.error;
+  saveNotes: async (notes, { skipSync = false } = {}) => {
+    await writeRaw('home_notes', JSON.stringify(notes));
+    lastLocalMutationAt = Date.now();
     if (!skipSync) StorageService.triggerAutoSync();
   },
 
-  addNote: (note) => {
+  addNote: async (note) => {
     const notes = StorageService.getNotes();
     const newNote = {
       ...note,
@@ -252,10 +582,10 @@ export const StorageService = {
       updatedAt: new Date().toISOString()
     };
     const updated = [newNote, ...notes];
-    StorageService.saveNotes(updated, { skipSync: true });
+    await StorageService.saveNotes(updated, { skipSync: true });
     
     // Notification for addition (triggers auto-sync once)
-    StorageService.addNotification({
+    await StorageService.addNotification({
       title: `${newNote.createdBy} เพิ่มโน้ตใหม่`,
       message: newNote.title || 'โน้ตใหม่',
       targetTab: 'notes',
@@ -266,7 +596,7 @@ export const StorageService = {
     return updated;
   },
 
-  updateNote: (id, updates, currentUser) => {
+  updateNote: async (id, updates, currentUser) => {
     const notes = StorageService.getNotes();
     const target = notes.find(n => n.id === id);
     const updated = notes.map(n => n.id === id ? {
@@ -274,11 +604,11 @@ export const StorageService = {
       ...updates,
       updatedAt: new Date().toISOString()
     } : n);
-    StorageService.saveNotes(updated, { skipSync: Boolean(currentUser) });
+    await StorageService.saveNotes(updated, { skipSync: Boolean(currentUser) });
 
     // Notification for edit (Req 2)
     if (currentUser) {
-      StorageService.addNotification({
+      await StorageService.addNotification({
         title: `${currentUser} แก้ไขโน้ต`,
         message: target ? target.title : 'โน้ต',
         targetTab: 'notes',
@@ -290,15 +620,15 @@ export const StorageService = {
     return updated;
   },
 
-  deleteNote: (id, currentUser) => {
+  deleteNote: async (id, currentUser) => {
     const notes = StorageService.getNotes();
     const target = notes.find(n => n.id === id);
     const updated = notes.filter(n => n.id !== id);
-    StorageService.saveNotes(updated, { skipSync: Boolean(currentUser) });
+    await StorageService.saveNotes(updated, { skipSync: Boolean(currentUser) });
 
     // Notification for deletion (Req 2)
     if (currentUser) {
-      StorageService.addNotification({
+      await StorageService.addNotification({
         title: `${currentUser} ลบโน้ต`,
         message: target ? target.title : 'โน้ต',
         targetTab: 'notes',
@@ -312,29 +642,24 @@ export const StorageService = {
 
   // STAGES (STATUS)
   getStages: () => {
-    try {
-      const saved = localStorage.getItem('home_stages');
-      return saved ? JSON.parse(saved) : INITIAL_STAGES;
-    } catch {
-      return INITIAL_STAGES;
-    }
+    return readJson('home_stages', INITIAL_STAGES);
   },
 
-  saveStages: (stages, { skipSync = false } = {}) => {
-    const res = safeSetStorageItem('home_stages', JSON.stringify(stages));
-    if (!res.ok) throw res.error;
+  saveStages: async (stages, { skipSync = false } = {}) => {
+    await writeRaw('home_stages', JSON.stringify(stages));
+    lastLocalMutationAt = Date.now();
     if (!skipSync) StorageService.triggerAutoSync();
   },
 
-  updateStage: (id, updates, currentUser) => {
+  updateStage: async (id, updates, currentUser) => {
     const stages = StorageService.getStages();
     const target = stages.find(s => s.id === id);
     const updated = stages.map(s => s.id === id ? { ...s, ...updates } : s);
-    StorageService.saveStages(updated, { skipSync: Boolean(currentUser) });
+    await StorageService.saveStages(updated, { skipSync: Boolean(currentUser) });
 
     // Notification for status update/edit (Req 2)
     if (currentUser) {
-      StorageService.addNotification({
+      await StorageService.addNotification({
         title: `${currentUser} อัปเดตสถานะงาน`,
         message: target ? target.title : 'ขั้นตอนก่อสร้าง',
         targetTab: 'status',
@@ -345,15 +670,15 @@ export const StorageService = {
     return updated;
   },
 
-  deleteStage: (id, currentUser) => {
+  deleteStage: async (id, currentUser) => {
     const stages = StorageService.getStages();
     const target = stages.find(s => s.id === id);
     const updated = stages.filter(s => s.id !== id);
-    StorageService.saveStages(updated, { skipSync: Boolean(currentUser) });
+    await StorageService.saveStages(updated, { skipSync: Boolean(currentUser) });
 
     // Notification for deletion (Req 2)
     if (currentUser) {
-      StorageService.addNotification({
+      await StorageService.addNotification({
         title: `${currentUser} ลบขั้นตอน`,
         message: target ? target.title : 'ขั้นตอนงาน',
         targetTab: 'status',
@@ -366,21 +691,16 @@ export const StorageService = {
 
   // FINANCES / EXPENSES
   getExpenses: () => {
-    try {
-      const saved = localStorage.getItem('home_expenses');
-      return saved ? JSON.parse(saved) : INITIAL_EXPENSES;
-    } catch {
-      return INITIAL_EXPENSES;
-    }
+    return readJson('home_expenses', INITIAL_EXPENSES);
   },
 
-  saveExpenses: (expenses, { skipSync = false } = {}) => {
-    const res = safeSetStorageItem('home_expenses', JSON.stringify(expenses));
-    if (!res.ok) throw res.error;
+  saveExpenses: async (expenses, { skipSync = false } = {}) => {
+    await writeRaw('home_expenses', JSON.stringify(expenses));
+    lastLocalMutationAt = Date.now();
     if (!skipSync) StorageService.triggerAutoSync();
   },
 
-  addExpense: (expense) => {
+  addExpense: async (expense) => {
     const expenses = StorageService.getExpenses();
     const newExpense = {
       ...expense,
@@ -388,9 +708,9 @@ export const StorageService = {
       createdAt: new Date().toISOString()
     };
     const updated = [newExpense, ...expenses];
-    StorageService.saveExpenses(updated, { skipSync: true });
+    await StorageService.saveExpenses(updated, { skipSync: true });
 
-    StorageService.addNotification({
+    await StorageService.addNotification({
       title: `${newExpense.paidBy} บันทึกรายจ่าย ฿${Number(newExpense.amount).toLocaleString()}`,
       message: newExpense.title,
       targetTab: 'finance',
@@ -401,15 +721,15 @@ export const StorageService = {
     return updated;
   },
 
-  updateExpense: (id, updates, currentUser) => {
+  updateExpense: async (id, updates, currentUser) => {
     const expenses = StorageService.getExpenses();
     const target = expenses.find(e => e.id === id);
     const updated = expenses.map(e => e.id === id ? { ...e, ...updates } : e);
-    StorageService.saveExpenses(updated, { skipSync: Boolean(currentUser) });
+    await StorageService.saveExpenses(updated, { skipSync: Boolean(currentUser) });
 
     // Notification for edit (Req 2)
     if (currentUser) {
-      StorageService.addNotification({
+      await StorageService.addNotification({
         title: `${currentUser} แก้ไขรายการจ่าย`,
         message: target ? target.title : 'รายการรายจ่าย',
         targetTab: 'finance',
@@ -421,15 +741,15 @@ export const StorageService = {
     return updated;
   },
 
-  deleteExpense: (id, currentUser) => {
+  deleteExpense: async (id, currentUser) => {
     const expenses = StorageService.getExpenses();
     const target = expenses.find(e => e.id === id);
     const updated = expenses.filter(e => e.id !== id);
-    StorageService.saveExpenses(updated, { skipSync: Boolean(currentUser) });
+    await StorageService.saveExpenses(updated, { skipSync: Boolean(currentUser) });
 
     // Notification for deletion (Req 2)
     if (currentUser) {
-      StorageService.addNotification({
+      await StorageService.addNotification({
         title: `${currentUser} ลบรายการจ่าย`,
         message: target ? target.title : 'รายการรายจ่าย',
         targetTab: 'finance',
@@ -443,15 +763,10 @@ export const StorageService = {
 
   // NOTIFICATIONS (Bell icon)
   getNotifications: () => {
-    try {
-      const saved = localStorage.getItem('home_notifications');
-      return saved ? JSON.parse(saved) : INITIAL_NOTIFICATIONS;
-    } catch {
-      return INITIAL_NOTIFICATIONS;
-    }
+    return readJson('home_notifications', INITIAL_NOTIFICATIONS);
   },
 
-  addNotification: ({ title, message, targetTab, targetId, user }) => {
+  addNotification: async ({ title, message, targetTab, targetId, user }) => {
     const notis = StorageService.getNotifications();
     const newNoti = {
       id: 'noti_' + Date.now(),
@@ -464,7 +779,11 @@ export const StorageService = {
       isRead: false
     };
     const updated = [newNoti, ...notis.slice(0, 30)];
-    safeSetStorageItem('home_notifications', JSON.stringify(updated));
+    try {
+      await writeRaw('home_notifications', JSON.stringify(updated));
+    } catch (err) {
+      console.warn('Failed to persist notification:', err);
+    }
     StorageService.triggerAutoSync();
     return updated;
   },
@@ -472,35 +791,32 @@ export const StorageService = {
   markAllNotificationsRead: () => {
     const notis = StorageService.getNotifications();
     const updated = notis.map(n => ({ ...n, isRead: true }));
-    safeSetStorageItem('home_notifications', JSON.stringify(updated));
-    StorageService.triggerAutoSync();
+    lastLocalMutationAt = Date.now();
+    writeRaw('home_notifications', JSON.stringify(updated))
+      .then(() => StorageService.triggerAutoSync())
+      .catch((err) => console.warn('Failed to persist notification read state:', err));
     return updated;
   },
 
   // HOUSE CUSTOMIZATION (Req 4: Image change & custom hotspots)
   getHouseImage: () => {
-    return localStorage.getItem('home_house_image') || './images/project_contemporary_house.png';
+    return readRaw('home_house_image') || './images/project_contemporary_house.png';
   },
 
-  saveHouseImage: (img) => {
-    const res = safeSetStorageItem('home_house_image', img);
-    if (!res.ok) throw res.error;
-    StorageService.triggerAutoSync();
+  saveHouseImage: async (img, { skipSync = false } = {}) => {
+    await writeRaw('home_house_image', img);
+    lastLocalMutationAt = Date.now();
+    if (!skipSync) StorageService.triggerAutoSync();
   },
 
   getHouseHotspots: (defaultHotspots) => {
-    try {
-      const saved = localStorage.getItem('home_house_hotspots');
-      return saved ? JSON.parse(saved) : defaultHotspots;
-    } catch {
-      return defaultHotspots;
-    }
+    return readJson('home_house_hotspots', defaultHotspots);
   },
 
-  saveHouseHotspots: (hotspots) => {
-    const res = safeSetStorageItem('home_house_hotspots', JSON.stringify(hotspots));
-    if (!res.ok) throw res.error;
-    StorageService.triggerAutoSync();
+  saveHouseHotspots: async (hotspots, { skipSync = false } = {}) => {
+    await writeRaw('home_house_hotspots', JSON.stringify(hotspots));
+    lastLocalMutationAt = Date.now();
+    if (!skipSync) StorageService.triggerAutoSync();
   },
 
   // SYNC DIAGNOSTICS & STATUS
@@ -637,28 +953,21 @@ export const StorageService = {
     }
   },
 
-  importBackup: (jsonContent) => {
+  importBackup: async (jsonContent) => {
     try {
       const parsed = typeof jsonContent === 'string' ? JSON.parse(jsonContent) : jsonContent;
       if (!parsed || typeof parsed !== 'object') {
         throw new Error('โครงสร้างไฟล์ไม่ถูกต้อง');
       }
-      if (parsed.notes) {
-        const res = safeSetStorageItem('home_notes', JSON.stringify(parsed.notes));
-        if (!res.ok) throw res.error;
-      }
-      if (parsed.stages) {
-        const res = safeSetStorageItem('home_stages', JSON.stringify(parsed.stages));
-        if (!res.ok) throw res.error;
-      }
-      if (parsed.expenses) {
-        const res = safeSetStorageItem('home_expenses', JSON.stringify(parsed.expenses));
-        if (!res.ok) throw res.error;
-      }
-      if (parsed.notifications) safeSetStorageItem('home_notifications', JSON.stringify(parsed.notifications));
-      if (parsed.houseImage) safeSetStorageItem('home_house_image', parsed.houseImage);
-      if (parsed.houseHotspots) safeSetStorageItem('home_house_hotspots', JSON.stringify(parsed.houseHotspots));
+      if (parsed.notes) await writeRaw('home_notes', JSON.stringify(parsed.notes));
+      if (parsed.stages) await writeRaw('home_stages', JSON.stringify(parsed.stages));
+      if (parsed.expenses) await writeRaw('home_expenses', JSON.stringify(parsed.expenses));
+      if (parsed.notifications) await writeRaw('home_notifications', JSON.stringify(parsed.notifications));
+      if (parsed.houseImage) await writeRaw('home_house_image', parsed.houseImage);
+      if (parsed.houseHotspots) await writeRaw('home_house_hotspots', JSON.stringify(parsed.houseHotspots));
+      if (parsed.customTags) await writeRaw('home_custom_tags', JSON.stringify(parsed.customTags));
 
+      lastLocalMutationAt = Date.now();
       StorageService.triggerAutoSync();
       return { success: true, data: parsed };
     } catch (err) {
@@ -682,42 +991,47 @@ export const StorageService = {
     let cloudSuccess = false;
     let cloudError = null;
 
-    // 1. Supabase Cloud Sync (24/7 across the globe)
-    if (supabase) {
-      try {
-        const { error } = await supabase
-          .from('home_app_sync')
-          .upsert({
-            id: 'rattanakorn_phase10',
-            data: payload,
-            updated_at: new Date().toISOString()
-          });
-
-        if (error) {
-          console.warn('Supabase sync error:', error);
-          cloudError = error.message || 'บันทึกข้อมูลไปยัง Supabase ไม่สำเร็จ';
-          StorageService.setLastSyncError(cloudError);
-        } else {
-          cloudSuccess = true;
-          StorageService.setLastSyncTime(new Date().toISOString());
-          StorageService.setLastSyncError(null);
-        }
-      } catch (err) {
-        console.warn('Supabase sync exception:', err);
-        cloudError = err.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อ Supabase';
-        StorageService.setLastSyncError(cloudError);
-      }
-    }
-
-    // 2. Local network fallback
+    inFlightPushCount += 1;
     try {
-      await fetch('/api/sync', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-    } catch {
-      // Offline fallback: localStorage is already saved!
+      // 1. Supabase Cloud Sync (24/7 across the globe)
+      if (supabase) {
+        try {
+          const { error } = await supabase
+            .from('home_app_sync')
+            .upsert({
+              id: 'rattanakorn_phase10',
+              data: payload,
+              updated_at: new Date().toISOString()
+            });
+
+          if (error) {
+            console.warn('Supabase sync error:', error);
+            cloudError = error.message || 'บันทึกข้อมูลไปยัง Supabase ไม่สำเร็จ';
+            StorageService.setLastSyncError(cloudError);
+          } else {
+            cloudSuccess = true;
+            StorageService.setLastSyncTime(new Date().toISOString());
+            StorageService.setLastSyncError(null);
+          }
+        } catch (err) {
+          console.warn('Supabase sync exception:', err);
+          cloudError = err.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อ Supabase';
+          StorageService.setLastSyncError(cloudError);
+        }
+      }
+
+      // 2. Local network fallback
+      try {
+        await fetch('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      } catch {
+        // Offline fallback: IndexedDB / localStorage is already saved!
+      }
+    } finally {
+      inFlightPushCount = Math.max(0, inFlightPushCount - 1);
     }
 
     return {
@@ -742,11 +1056,13 @@ export const StorageService = {
           StorageService.setLastSyncError(error.message);
         } else if (data && data.data) {
           const serverData = data.data;
-          applySyncedDataToStorage(serverData);
-          
-          StorageService.setLastSyncTime(new Date().toISOString());
-          StorageService.setLastSyncError(null);
-          return serverData;
+          if (shouldAcceptServerData(serverData)) {
+            await applySyncedDataToStorage(serverData);
+            StorageService.setLastSyncTime(new Date().toISOString());
+            StorageService.setLastSyncError(null);
+            return serverData;
+          }
+          return null;
         } else if (!data) {
           // Record doesn't exist yet in Supabase -> push initial local data!
           await StorageService.triggerAutoSync();
@@ -762,8 +1078,8 @@ export const StorageService = {
       const res = await fetch('/api/sync');
       if (res.ok) {
         const data = await res.json();
-        if (data && data.timestamp) {
-          applySyncedDataToStorage(data);
+        if (data && data.timestamp && shouldAcceptServerData(data)) {
+          await applySyncedDataToStorage(data);
           return data;
         }
       }
@@ -790,11 +1106,12 @@ export const StorageService = {
           (payload) => {
             if (payload?.new?.data) {
               const serverData = payload.new.data;
-              applySyncedDataToStorage(serverData);
-              
-              StorageService.setLastSyncTime(new Date().toISOString());
-              StorageService.setLastSyncError(null);
-              if (callback) callback(serverData);
+              if (!shouldAcceptServerData(serverData)) return;
+              applySyncedDataToStorage(serverData).then(() => {
+                StorageService.setLastSyncTime(new Date().toISOString());
+                StorageService.setLastSyncError(null);
+                if (callback) callback(serverData);
+              });
             }
           }
         )

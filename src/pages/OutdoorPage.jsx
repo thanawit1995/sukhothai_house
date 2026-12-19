@@ -191,13 +191,12 @@ export default function OutdoorPage({ notes, onAddNote, currentUser }) {
         specs={activeZone?.specs}
         notes={currentZoneNotes}
         currentUser={currentUser}
-        onAddNote={(newNote) => {
-          onAddNote({
+        onAddNote={(newNote) => onAddNote({
             ...newNote,
             pageId: 'page3',
             zoneId: activeZone.id
-          });
-        }}
+          })
+        }
       />
 
     </div>

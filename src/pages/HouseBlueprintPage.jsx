@@ -482,13 +482,12 @@ export default function HouseBlueprintPage({
         notes={currentNotes}
         currentUser={currentUser}
         onImageClick={(src, alt) => setViewingImage({ src, alt })}
-        onAddNote={(newNote) => {
-          onAddNote({
+        onAddNote={(newNote) => onAddNote({
             ...newNote,
             pageId: 'house',
             zoneId: activeItem.id
-          });
-        }}
+          })
+        }
       />
 
       <ImageViewerModal

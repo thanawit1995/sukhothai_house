@@ -91,7 +91,7 @@ export default function StatusPage({ stages, onUpdateStages, currentUser }) {
   };
 
   // Save edit
-  const handleSaveEdit = (e) => {
+  const handleSaveEdit = async (e) => {
     e.preventDefault();
     if (!editingStage || isProcessingPhoto) return;
     const updated = stages.map(s => s.id === editingStage.id ? {
@@ -101,7 +101,7 @@ export default function StatusPage({ stages, onUpdateStages, currentUser }) {
       photo: editPhoto
     } : s);
     try {
-      onUpdateStages(updated);
+      await onUpdateStages(updated);
       setEditError('');
       setEditingStage(null);
     } catch (err) {

@@ -220,13 +220,12 @@ export default function HouseModelPage({ notes, onAddNote, currentUser }) {
         specs={activeHotspot?.specs}
         notes={currentHotspotNotes}
         currentUser={currentUser}
-        onAddNote={(newNote) => {
-          onAddNote({
+        onAddNote={(newNote) => onAddNote({
             ...newNote,
             pageId: 'page2',
             zoneId: activeHotspot.id
-          });
-        }}
+          })
+        }
       />
 
     </div>

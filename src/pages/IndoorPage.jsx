@@ -199,13 +199,12 @@ export default function IndoorPage({ notes, onAddNote, currentUser }) {
         specs={activeRoom?.specs}
         notes={currentRoomNotes}
         currentUser={currentUser}
-        onAddNote={(newNote) => {
-          onAddNote({
+        onAddNote={(newNote) => onAddNote({
             ...newNote,
             pageId: 'page4',
             zoneId: activeRoom.id
-          });
-        }}
+          })
+        }
       />
 
     </div>

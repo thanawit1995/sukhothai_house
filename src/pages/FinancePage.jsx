@@ -89,14 +89,14 @@ export default function FinancePage({ expenses, onAddExpense, onUpdateExpense, o
     setIsAdding(true);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (isProcessingSlip) return;
     if (!title.trim() || !amount) return;
 
     try {
       if (editingExpense) {
-        onUpdateExpense(editingExpense.id, {
+        await onUpdateExpense(editingExpense.id, {
           title: title.trim(),
           amount: Number(amount),
           paidBy,
@@ -105,7 +105,7 @@ export default function FinancePage({ expenses, onAddExpense, onUpdateExpense, o
           slipImage
         }, currentUser);
       } else {
-        onAddExpense({
+        await onAddExpense({
           title: title.trim(),
           amount: Number(amount),
           paidBy,

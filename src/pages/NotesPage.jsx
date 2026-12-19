@@ -180,7 +180,7 @@ export default function NotesPage({ notes, onAddNote, onUpdateNote, onDeleteNote
     setIsProcessingEditImage(false);
   };
 
-  const handleSaveEdit = (e) => {
+  const handleSaveEdit = async (e) => {
     e.preventDefault();
     if (isProcessingEditImage) return;
     if (!editContent.trim() && !editImagePreview) {
@@ -195,7 +195,7 @@ export default function NotesPage({ notes, onAddNote, onUpdateNote, onDeleteNote
 
     try {
       if (onUpdateNote) {
-        onUpdateNote(editingNote.id, {
+        await onUpdateNote(editingNote.id, {
           title: editTitle.trim() || 'บันทึก',
           content: editContent.trim() || 'แนบรูปภาพประกอบ',
           tag: editTag,
@@ -209,7 +209,7 @@ export default function NotesPage({ notes, onAddNote, onUpdateNote, onDeleteNote
     }
   };
 
-  const handleCreateNote = (e) => {
+  const handleCreateNote = async (e) => {
     e.preventDefault();
     if (isProcessingImage) return;
     if (!content.trim() && !imagePreview) {
@@ -223,7 +223,7 @@ export default function NotesPage({ notes, onAddNote, onUpdateNote, onDeleteNote
     }
 
     try {
-      onAddNote({
+      await onAddNote({
         pageId: 'notes',
         zoneId: 'general',
         title: title.trim() || 'บันทึกใหม่',
@@ -245,7 +245,7 @@ export default function NotesPage({ notes, onAddNote, onUpdateNote, onDeleteNote
   };
 
   // Image Editor Save Callback (Req 3: Update image attachment or draft preview)
-  const handleSaveEditedImage = (newImageUrl) => {
+  const handleSaveEditedImage = async (newImageUrl) => {
     if (!viewingImage) return;
 
     if (viewingImage.draftType === 'new') {
@@ -261,7 +261,7 @@ export default function NotesPage({ notes, onAddNote, onUpdateNote, onDeleteNote
           }
           return att;
         });
-        onUpdateNote(viewingImage.noteId, { attachments: updatedAttachments });
+        await onUpdateNote(viewingImage.noteId, { attachments: updatedAttachments });
       }
     }
   };

@@ -21,6 +21,7 @@ export default function BottomSheet({
   const [newNoteText, setNewNoteText] = useState('');
   const [noteImagePreview, setNoteImagePreview] = useState(null);
   const [isProcessingImage, setIsProcessingImage] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [noteError, setNoteError] = useState('');
   const fileInputRef = useRef(null);
   const isJob = currentUser === 'JOB';
@@ -63,15 +64,16 @@ export default function BottomSheet({
     }
   };
 
-  const handleSubmitNote = (e) => {
+  const handleSubmitNote = async (e) => {
     e.preventDefault();
-    if (isProcessingImage) return;
+    if (isProcessingImage || isSaving) return;
     if (!newNoteText.trim() && !noteImagePreview) return;
     const attachments = noteImagePreview
       ? [{ type: 'image', url: noteImagePreview, label: 'รูปประกอบโน้ต' }]
       : [];
+    setIsSaving(true);
     try {
-      onAddNote({
+      await onAddNote({
         content: newNoteText.trim() || 'แนบรูปภาพประกอบ',
         createdBy: currentUser,
         title: title || 'โน้ตจุดสำคัญ',
@@ -83,6 +85,8 @@ export default function BottomSheet({
       setNoteError('');
     } catch (err) {
       setNoteError(err?.message || 'ไม่สามารถบันทึกโน้ตได้ กรุณาลองใหม่อีกครั้ง');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -315,13 +319,13 @@ export default function BottomSheet({
             
             <button
               type="submit"
-              disabled={isProcessingImage || (!newNoteText.trim() && !noteImagePreview)}
+              disabled={isProcessingImage || isSaving || (!newNoteText.trim() && !noteImagePreview)}
               className={`w-10 h-10 rounded-full flex items-center justify-center text-white transition-all active:scale-95 disabled:opacity-40 shrink-0 ${
                 isJob ? 'bg-sky-600 hover:bg-sky-700' : 'bg-rose-600 hover:bg-rose-700'
               }`}
               aria-label="ส่งโน้ต"
             >
-              <Send className="w-4 h-4 ml-0.5" />
+              {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4 ml-0.5" />}
             </button>
           </form>
         </div>
