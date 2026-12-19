@@ -385,7 +385,7 @@ export default function ElectricalSystemTab() {
               <span className="text-sm font-black text-[var(--fp-fg)]">{COMPARISON_GRAND_SUMMARY.outlets.newTotal} ชุด (H≥0.5)</span>
             </div>
             <p className="text-[10px] text-[var(--fp-muted)] truncate">
-              ทำงาน 5 • เก็บของ 5 • ครัวมี H=2.4
+              ทำงาน 5 • เก็บของ 5 (A-702) • ครัว 4×3 ม.
             </p>
           </div>
 

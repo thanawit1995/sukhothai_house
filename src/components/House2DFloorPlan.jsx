@@ -849,10 +849,10 @@ export default function House2DFloorPlan({
                   {/* Front Porch Steps (2 steps down) */}
                   <rect x="490" y="-48" width="220" height="48" fill="#E6DCCA" stroke="#9A8F7D" strokeWidth="2" />
                   <line x1="490" y1="-24" x2="710" y2="-24" stroke="#9A8F7D" strokeWidth="2" />
-                  {/* 6. Living & Dining: 4.00 x 6.90 m */}
-                  <rect data-kind="room" data-id="room_living" className="fp2d-svg-hit" x="400" y="130" width="400" height="690" fill={`url(#${patWoodId})`} />
-                  {/* 7. Closed Kitchen: 4.00 x 2.00 m */}
-                  <rect data-kind="room" data-id="room_kitchen" className="fp2d-svg-hit" x="400" y="820" width="400" height="200" fill={`url(#${patTile60Id})`} />
+                  {/* 6. Living & Dining: 4.00 x 5.90 m (kitchen wall moved 1.00m North) */}
+                  <rect data-kind="room" data-id="room_living" className="fp2d-svg-hit" x="400" y="130" width="400" height="590" fill={`url(#${patWoodId})`} />
+                  {/* 7. Closed Kitchen: 4.00 x 3.00 m */}
+                  <rect data-kind="room" data-id="room_kitchen" className="fp2d-svg-hit" x="400" y="720" width="400" height="300" fill={`url(#${patTile60Id})`} />
                   {/* 8. Rear Laundry Apron: 4.00 x 1.30 m */}
                   <rect data-kind="room" data-id="room_laundry" className="fp2d-svg-hit" x="400" y="1020" width="400" height="130" fill={`url(#${patConcreteId})`} stroke="#A8A29E" strokeWidth="2.5" />
                   {/* Rear Step at Back Door D5 */}
@@ -894,14 +894,11 @@ export default function House2DFloorPlan({
                   <rect x="208" y="528" width="58" height="40" rx="4" fill="#FFFFFF" stroke="#64748B" strokeWidth="2" />
                   <ellipse cx="237" cy="548" rx="16" ry="11" fill="#E0F2FE" />
 
-                  {/* Storage Room Racks + Indoor Washer */}
-                  <rect x="14" y="700" width="50" height="285" fill="#D6CFC2" stroke="#78716C" strokeWidth="2" />
-                  <text x="39" y="842" fontSize="17" fontWeight="600" fill="#44403C" textAnchor="middle" transform="rotate(-90 39 842)">
-                    ชั้นวางของ 2.85 ม.
+                  {/* Storage Room Racks (washer & plumbing moved to kitchen) */}
+                  <rect x="14" y="765" width="48" height="215" fill="#D6CFC2" stroke="#78716C" strokeWidth="2" />
+                  <text x="38" y="872" fontSize="16" fontWeight="600" fill="#44403C" textAnchor="middle" transform="rotate(-90 38 872)">
+                    ชั้นวางของ 2.15 ม.
                   </text>
-                  <rect x="310" y="925" width="76" height="76" rx="8" fill="#FFFFFF" stroke="#475569" strokeWidth="2.5" />
-                  <circle cx="348" cy="963" r="22" fill="#E2E8F0" stroke="#64748B" strokeWidth="2" />
-                  <text x="348" y="914" fontSize="17" fontWeight="700" fill="#334155" textAnchor="middle">ซักผ้า</text>
 
                   {/* Living Area: Sofa, Coffee Table, TV Console & Wood-Slat Wall */}
                   <rect x="468" y="238" width="88" height="225" rx="12" fill="#EAE3D5" stroke="#8C8273" strokeWidth="2" />
@@ -909,17 +906,20 @@ export default function House2DFloorPlan({
                   <rect x="752" y="250" width="38" height="200" rx="4" fill="#C9A87C" stroke="#7C5E3A" strokeWidth="2" />
                   <rect x="790" y="255" width="8" height="190" fill="#9A6B3B" />
 
-                  {/* Dining Area: 6-Seat Table */}
-                  <rect x="525" y="555" width="165" height="90" rx="8" fill="#C9A87C" stroke="#7C5E3A" strokeWidth="2" />
-                  <rect x="548" y="532" width="32" height="18" rx="4" fill="#E2DCD0" stroke="#8C8273" strokeWidth="1.5" />
-                  <rect x="592" y="532" width="32" height="18" rx="4" fill="#E2DCD0" stroke="#8C8273" strokeWidth="1.5" />
-                  <rect x="636" y="532" width="32" height="18" rx="4" fill="#E2DCD0" stroke="#8C8273" strokeWidth="1.5" />
-                  <rect x="548" y="650" width="32" height="18" rx="4" fill="#E2DCD0" stroke="#8C8273" strokeWidth="1.5" />
-                  <rect x="592" y="650" width="32" height="18" rx="4" fill="#E2DCD0" stroke="#8C8273" strokeWidth="1.5" />
-                  <rect x="636" y="650" width="32" height="18" rx="4" fill="#E2DCD0" stroke="#8C8273" strokeWidth="1.5" />
+                  {/* Dining Area: 6-Seat Table (shifted North for moved kitchen wall y=720) */}
+                  <rect x="525" y="535" width="165" height="90" rx="8" fill="#C9A87C" stroke="#7C5E3A" strokeWidth="2" />
+                  <rect x="548" y="512" width="32" height="18" rx="4" fill="#E2DCD0" stroke="#8C8273" strokeWidth="1.5" />
+                  <rect x="592" y="512" width="32" height="18" rx="4" fill="#E2DCD0" stroke="#8C8273" strokeWidth="1.5" />
+                  <rect x="636" y="512" width="32" height="18" rx="4" fill="#E2DCD0" stroke="#8C8273" strokeWidth="1.5" />
+                  <rect x="548" y="630" width="32" height="18" rx="4" fill="#E2DCD0" stroke="#8C8273" strokeWidth="1.5" />
+                  <rect x="592" y="630" width="32" height="18" rx="4" fill="#E2DCD0" stroke="#8C8273" strokeWidth="1.5" />
+                  <rect x="636" y="630" width="32" height="18" rx="4" fill="#E2DCD0" stroke="#8C8273" strokeWidth="1.5" />
 
-                  {/* Kitchen: L-Shape Counter + Sink under W7 + Refrigerator beside D5 */}
-                  <polygon points="410,828 410,1010 600,1010 600,952 468,952 468,828" fill="#E5DFD3" stroke="#78716C" strokeWidth="2" />
+                  {/* Kitchen 4x3m: Fridge at head of counter (NW), L-Shape Counter, Sink under W7, Stove, Washer + Plumbing at old fridge spot beside D5 */}
+                  <rect x="410" y="730" width="74" height="74" rx="6" fill="#F8FAFC" stroke="#475569" strokeWidth="2.2" />
+                  <line x1="484" y1="738" x2="484" y2="796" stroke="#94A3B8" strokeWidth="3.5" />
+                  <text x="447" y="773" fontSize="17" fontWeight="700" fill="#334155" textAnchor="middle">ตู้เย็น</text>
+                  <polygon points="410,814 410,1010 600,1010 600,952 468,952 468,814" fill="#E5DFD3" stroke="#78716C" strokeWidth="2" />
                   <rect x="482" y="960" width="106" height="42" rx="4" fill="#F8FAFC" stroke="#64748B" strokeWidth="1.8" />
                   <line x1="535" y1="960" x2="535" y2="1002" stroke="#94A3B8" strokeWidth="1.5" />
                   <rect x="418" y="862" width="42" height="64" rx="4" fill="#F1F5F9" stroke="#64748B" strokeWidth="1.6" />
@@ -927,9 +927,15 @@ export default function House2DFloorPlan({
                   <circle cx="448" cy="878" r="6.5" fill="#CBD5E1" stroke="#475569" strokeWidth="1.4" />
                   <circle cx="430" cy="910" r="6.5" fill="#CBD5E1" stroke="#475569" strokeWidth="1.4" />
                   <circle cx="448" cy="910" r="6.5" fill="#CBD5E1" stroke="#475569" strokeWidth="1.4" />
-                  <rect x="610" y="944" width="82" height="66" rx="6" fill="#F8FAFC" stroke="#475569" strokeWidth="2.2" />
-                  <line x1="618" y1="944" x2="684" y2="944" stroke="#94A3B8" strokeWidth="3.5" />
-                  <text x="651" y="984" fontSize="18" fontWeight="700" fill="#334155" textAnchor="middle">ตู้เย็น</text>
+                  <rect x="612" y="938" width="76" height="72" rx="8" fill="#FFFFFF" stroke="#0284C7" strokeWidth="2.5" />
+                  <circle cx="650" cy="974" r="21" fill="#E0F2FE" stroke="#0284C7" strokeWidth="2" />
+                  <line x1="636" y1="1010" x2="636" y2="1028" stroke="#0284C7" strokeWidth="3.5" />
+                  <line x1="664" y1="1010" x2="664" y2="1028" stroke="#0F766E" strokeWidth="3.5" />
+                  <text x="650" y="926" fontSize="16" fontWeight="700" fill="#0369A1" textAnchor="middle">ซักผ้า</text>
+                  {/* Coffee Bar Cabinet (East wall inside kitchen) */}
+                  <rect x="748" y="805" width="44" height="120" rx="5" fill="#E8D7BE" stroke="#7C5E3A" strokeWidth="2" />
+                  <rect x="758" y="828" width="24" height="28" rx="3" fill="#475569" stroke="#1E293B" strokeWidth="1.2" />
+                  <text x="770" y="888" fontSize="14" fontWeight="700" fill="#4A3826" textAnchor="middle" transform="rotate(-90 770 888)">ตู้กาแฟ</text>
 
                   {/* Carport: 2 Cars Outline */}
                   <rect x="865" y="85" width="190" height="430" rx="34" fill="none" stroke="#94A3B8" strokeWidth="2.5" strokeDasharray="18 10" />
@@ -1000,9 +1006,9 @@ export default function House2DFloorPlan({
                   <line x1="400" y1="130" x2="520" y2="130" />
                   <line x1="680" y1="130" x2="800" y2="130" />
 
-                  {/* Kitchen North Partition (Y=820) */}
-                  <line x1="400" y1="820" x2="610" y2="820" />
-                  <line x1="795" y1="820" x2="800" y2="820" />
+                  {/* Kitchen North Partition (moved 1.00m North to Y=720) */}
+                  <line x1="400" y1="720" x2="610" y2="720" />
+                  <line x1="795" y1="720" x2="800" y2="720" />
 
                   {/* South Exterior Wall (Y=1020) */}
                   <line x1="0" y1="1020" x2="110" y2="1020" />
@@ -1084,12 +1090,12 @@ export default function House2DFloorPlan({
                     <line x1="397" y1="395" x2="397" y2="480" stroke="#0369A1" strokeWidth="4" />
                   </g>
 
-                  {/* D2: Kitchen Glass Sliding Door */}
+                  {/* D2: Kitchen Glass Sliding Door (moved 1.00m North to Y=720) */}
                   <g data-kind="door" data-id="D2" className="fp2d-svg-hit">
-                    <rect x="610" y="804" width="185" height="32" fill="transparent" />
-                    <rect x="610" y="812" width="185" height="16" fill="#E0F2FE" stroke="#0284C7" strokeWidth="2.5" />
-                    <line x1="610" y1="817" x2="708" y2="817" stroke="#0369A1" strokeWidth="4" />
-                    <line x1="698" y1="823" x2="795" y2="823" stroke="#0369A1" strokeWidth="4" />
+                    <rect x="610" y="704" width="185" height="32" fill="transparent" />
+                    <rect x="610" y="712" width="185" height="16" fill="#E0F2FE" stroke="#0284C7" strokeWidth="2.5" />
+                    <line x1="610" y1="717" x2="708" y2="717" stroke="#0369A1" strokeWidth="4" />
+                    <line x1="698" y1="723" x2="795" y2="723" stroke="#0369A1" strokeWidth="4" />
                   </g>
 
                   {/* D3-MB: Master Bedroom Single Door */}
@@ -1259,12 +1265,13 @@ export default function House2DFloorPlan({
                   <text x="600" y="62" fontSize="25" fontWeight="700" fill="#44403C">เฉลียงหน้าบ้าน (เปิดโล่ง)</text>
                   <text x="600" y="92" fontSize="20" fill="#78716C">4.00 × 1.30 ม. • ช่วงเสาโล่ง 3.40 ม. (+0.40)</text>
 
-                  <text x="600" y="395" fontSize="30" fontWeight="800" fill="#1C1917">โถงรับแขก &amp; ทานอาหาร</text>
-                  <text x="600" y="432" fontSize="22" fontWeight="600" fill="#57534E">4.00 × 6.90 ม. (27.60 ตร.ม.)</text>
-                  <text x="600" y="462" fontSize="19" fill="#78716C">ฝ้าสูง 3.00 ม. • ระดับ +0.50 ม.</text>
+                  <text x="600" y="365" fontSize="30" fontWeight="800" fill="#1C1917">โถงรับแขก &amp; ทานอาหาร</text>
+                  <text x="600" y="402" fontSize="22" fontWeight="600" fill="#57534E">4.00 × 5.90 ม. (23.60 ตร.ม.)</text>
+                  <text x="600" y="432" fontSize="19" fill="#78716C">ฝ้าสูง 3.00 ม. • ระดับ +0.50 ม.</text>
 
-                  <text x="615" y="882" fontSize="28" fontWeight="800" fill="#1C1917">ห้องครัวปิด</text>
-                  <text x="615" y="914" fontSize="21" fontWeight="600" fill="#57534E">4.00 × 2.00 ม. (8.00 ตร.ม.)</text>
+                  <text x="588" y="828" fontSize="28" fontWeight="800" fill="#1C1917">ห้องครัวปิด</text>
+                  <text x="588" y="860" fontSize="21" fontWeight="600" fill="#57534E">4.00 × 3.00 ม. (12.00 ตร.ม.)</text>
+                  <text x="588" y="888" fontSize="15" fontWeight="600" fill="#0369A1">ย้ายน้ำดี/น้ำเสียเครื่องซักผ้ามาที่ครัว</text>
 
                   <text x="600" y="1095" fontSize="23" fontWeight="700" fill="#44403C">ลานซักล้าง / พื้นตากผ้าเดิม</text>
                   <text x="600" y="1125" fontSize="19" fill="#57534E">4.00 × 1.30 ม. (+0.10 ม.)</text>
@@ -1297,8 +1304,8 @@ export default function House2DFloorPlan({
                     <text x="476" y="599" fill="#FFFFFF">ซุ้มโค้ง 1.50</text>
                   </g>
                   <g data-kind="door" data-id="D2" className="fp2d-svg-hit">
-                    <rect x="646" y="780" width="112" height="32" rx="16" fill="#0284C7" stroke="#FFFFFF" strokeWidth="2" />
-                    <text x="702" y="802" fill="#FFFFFF">D2 1.85ม.</text>
+                    <rect x="646" y="680" width="112" height="32" rx="16" fill="#0284C7" stroke="#FFFFFF" strokeWidth="2" />
+                    <text x="702" y="702" fill="#FFFFFF">D2 1.85ม.</text>
                   </g>
                   <g data-kind="door" data-id="D3-MB" className="fp2d-svg-hit">
                     <rect x="815" y="618" width="128" height="30" rx="15" fill="#B45309" stroke="#FFFFFF" strokeWidth="2" />
@@ -1480,6 +1487,11 @@ export default function House2DFloorPlan({
                   {/* Rear Laundry Apron Depth 1.30 m */}
                   <line x1="365" y1="1020" x2="365" y2="1150" stroke="#475569" strokeWidth="2" markerStart={`url(#${dimSlashSubId})`} markerEnd={`url(#${dimSlashSubId})`} />
                   <text x="315" y="1093" fontSize="19" fontWeight="700" fill="#334155" textAnchor="middle">1.30 ม.</text>
+
+                  {/* Expanded Kitchen Depth 3.00 m (interior callout, clear of coffee bar) */}
+                  <line x1="724" y1="732" x2="724" y2="1008" stroke="#1D4ED8" strokeWidth="2" strokeDasharray="8 5" markerStart={`url(#${dimSlashId})`} markerEnd={`url(#${dimSlashId})`} />
+                  <rect x="704" y="830" width="38" height="80" rx="4" fill="#EFF6FF" opacity="0.92" />
+                  <text x="730" y="870" fontSize="18" fontWeight="800" fill="#1E3A8A" textAnchor="middle" transform="rotate(-90 730 870)">3.00 ม.</text>
 
                   {/* Compass Badge */}
                   <g transform="translate(-205, -155)">

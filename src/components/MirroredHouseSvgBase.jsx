@@ -190,8 +190,8 @@ export default function MirroredHouseSvgBase({
         <rect x="4.8" y="7.2" width="1.2" height="1.5" fill={isBlueprint ? `url(#${woodId})` : '#FAF7F2'} />
         <rect x="2.0" y="8.7" width="4.0" height="3.5" fill={isBlueprint ? `url(#${woodId})` : `url(#${tileId})`} />
         <rect x="6.0" y="2.0" width="4.0" height="1.3" fill={isBlueprint ? '#EFE6D5' : '#EBE3D5'} />
-        <rect x="6.0" y="3.3" width="4.0" height="6.9" fill={isBlueprint ? `url(#${woodId})` : '#FAF7F2'} />
-        <rect x="6.0" y="10.2" width="4.0" height="2.0" fill={`url(#${tileId})`} />
+        <rect x="6.0" y="3.3" width="4.0" height="5.9" fill={isBlueprint ? `url(#${woodId})` : '#FAF7F2'} />
+        <rect x="6.0" y="9.2" width="4.0" height="3.0" fill={`url(#${tileId})`} />
         <rect x="10.0" y="2.0" width="6.0" height="5.7" fill={isBlueprint ? `url(#${concreteId})` : '#E7E3DC'} />
         <rect x="10.0" y="7.7" width="4.3" height="4.5" fill={`url(#${woodId})`} />
         <rect x="14.3" y="7.7" width="1.7" height="1.5" fill={`url(#${woodId})`} />
@@ -228,24 +228,28 @@ export default function MirroredHouseSvgBase({
           <circle cx="8.15" cy="5.50" r="0.46" fill="#FFFFFF" stroke="#94A3B8" strokeWidth="0.04" />
           <rect x="9.52" y="4.50" width="0.38" height="2.00" fill="#C9A87C" stroke="#8B6F4E" strokeWidth="0.04" />
 
-          {/* Dining Table */}
-          <rect x="7.25" y="7.55" width="1.65" height="0.90" fill="#C9A87C" stroke="#8B6F4E" strokeWidth="0.04" rx="0.06" />
+          {/* Dining Table (shifted slightly North for moved kitchen wall y=9.2) */}
+          <rect x="7.25" y="7.35" width="1.65" height="0.90" fill="#C9A87C" stroke="#8B6F4E" strokeWidth="0.04" rx="0.06" />
 
-          {/* Closed Kitchen: L-Shape Counter (West+South) + Sink under W7 + Stove + Refrigerator beside D5 */}
-          <polygon points="6.10,10.28 6.10,12.10 8.00,12.10 8.00,11.52 6.68,11.52 6.68,10.28" fill="#E5DFD3" stroke="#9E9587" strokeWidth="0.04" />
-          <rect x="6.82" y="11.60" width="1.06" height="0.42" rx="0.04" fill="#F8FAFC" stroke="#64748B" strokeWidth="0.04" />
-          <rect x="6.18" y="10.62" width="0.42" height="0.64" rx="0.04" fill="#F1F5F9" stroke="#64748B" strokeWidth="0.035" />
-          <rect x="8.10" y="11.44" width="0.82" height="0.66" rx="0.06" fill="#F8FAFC" stroke="#475569" strokeWidth="0.04" />
-          <text x="8.51" y="11.84" fontSize="0.22" fill="#334155" textAnchor="middle" fontWeight="700">
+          {/* Closed Kitchen 4x3m: Fridge at head of counter (NW), L-Shape Counter (West+South), Sink under W7, Stove, Washer at old fridge spot beside D5 */}
+          <rect x="6.10" y="9.30" width="0.72" height="0.72" rx="0.06" fill="#F8FAFC" stroke="#475569" strokeWidth="0.04" />
+          <text x="6.46" y="9.73" fontSize="0.20" fill="#334155" textAnchor="middle" fontWeight="700">
             ตู้เย็น
           </text>
-
-          {/* Storage Washer & Racks */}
-          <rect x="5.10" y="11.25" width="0.76" height="0.76" fill="#FFFFFF" stroke="#64748B" strokeWidth="0.05" rx="0.06" />
-          <text x="5.48" y="11.68" fontSize="0.22" fill="#334155" textAnchor="middle" fontWeight="600">
+          <polygon points="6.10,10.12 6.10,12.10 8.00,12.10 8.00,11.52 6.68,11.52 6.68,10.12" fill="#E5DFD3" stroke="#9E9587" strokeWidth="0.04" />
+          <rect x="6.82" y="11.60" width="1.06" height="0.42" rx="0.04" fill="#F8FAFC" stroke="#64748B" strokeWidth="0.04" />
+          <rect x="6.18" y="10.62" width="0.42" height="0.64" rx="0.04" fill="#F1F5F9" stroke="#64748B" strokeWidth="0.035" />
+          <rect x="8.12" y="11.40" width="0.76" height="0.70" fill="#FFFFFF" stroke="#0284C7" strokeWidth="0.045" rx="0.06" />
+          <text x="8.50" y="11.81" fontSize="0.20" fill="#0369A1" textAnchor="middle" fontWeight="700">
             ซักผ้า
           </text>
-          <rect x="2.14" y="9.00" width="0.50" height="2.85" fill="#D6CFC2" stroke="#9E9587" strokeWidth="0.04" />
+          <rect x="9.48" y="10.05" width="0.44" height="1.20" fill="#E8D7BE" stroke="#8B6F4E" strokeWidth="0.04" rx="0.04" />
+          <text x="9.70" y="10.55" fontSize="0.16" fill="#4A3826" textAnchor="middle" fontWeight="700" transform="rotate(-90 9.70 10.55)">
+            ตู้กาแฟ
+          </text>
+
+          {/* Storage Room Racks (washer moved to kitchen) */}
+          <rect x="2.14" y="9.90" width="0.48" height="1.70" fill="#D6CFC2" stroke="#9E9587" strokeWidth="0.04" />
 
           {/* Master Bed, TV Console, Wardrobe 1.00m + 2.00m (Bath 1 West Wall) & Dressing Table (Bath 1 Alcove East) */}
           <rect x="10.85" y="9.95" width="1.95" height="2.12" fill="#EAE3D5" stroke="#B5A893" strokeWidth="0.04" rx="0.08" />
@@ -403,10 +407,11 @@ export default function MirroredHouseSvgBase({
           <text x="3.4" y="8.05" fontSize={isBlueprint ? '0.31' : '0.36'} fill={isBlueprint ? '#78716C' : '#4A443D'} textAnchor="middle" fontWeight="600">ห้องน้ำ 2</text>
           <text x="5.4" y="8.05" fontSize={isBlueprint ? '0.19' : '0.22'} fill="#787166" textAnchor="middle">โถงโค้ง</text>
           <text x="3.8" y="10.3" fontSize={isBlueprint ? '0.37' : '0.44'} fill={isBlueprint ? '#78716C' : '#4A443D'} textAnchor="middle" fontWeight="600">ห้องเก็บของ</text>
-          <text x="3.8" y="10.72" fontSize={isBlueprint ? '0.26' : '0.30'} fill="#787166" textAnchor="middle">(+เครื่องซักผ้า)</text>
+          <text x="3.8" y="10.72" fontSize={isBlueprint ? '0.26' : '0.30'} fill="#787166" textAnchor="middle">(4.00×3.50 ม.)</text>
           <text x="8.0" y="2.75" fontSize={isBlueprint ? '0.31' : '0.36'} fill="#5C554C" textAnchor="middle" fontWeight="500">เฉลียง (เปิดโล่ง)</text>
-          <text x="8.0" y="6.95" fontSize={isBlueprint ? '0.39' : '0.46'} fill={isBlueprint ? '#78716C' : '#4A443D'} textAnchor="middle" fontWeight="600">โถงรับแขก & ทานอาหาร</text>
-          <text x="8.0" y="11.15" fontSize={isBlueprint ? '0.34' : '0.40'} fill={isBlueprint ? '#78716C' : '#4A443D'} textAnchor="middle" fontWeight="600">ห้องครัวปิด</text>
+          <text x="8.0" y="6.45" fontSize={isBlueprint ? '0.37' : '0.44'} fill={isBlueprint ? '#78716C' : '#4A443D'} textAnchor="middle" fontWeight="600">โถงรับแขก & ทานอาหาร</text>
+          <text x="8.0" y="10.05" fontSize={isBlueprint ? '0.34' : '0.40'} fill={isBlueprint ? '#78716C' : '#4A443D'} textAnchor="middle" fontWeight="600">ห้องครัวปิด</text>
+          <text x="8.0" y="10.38" fontSize={isBlueprint ? '0.24' : '0.28'} fill="#787166" textAnchor="middle">(4.00×3.00 ม.)</text>
           <text x="13.0" y="4.95" fontSize={isBlueprint ? '0.42' : '0.50'} fill={isBlueprint ? '#78716C' : '#4A443D'} textAnchor="middle" fontWeight="600">โรงจอดรถ 2 คัน</text>
           <text x="11.85" y="9.15" fontSize={isBlueprint ? '0.37' : '0.44'} fill={isBlueprint ? '#78716C' : '#4A443D'} textAnchor="middle" fontWeight="600">ห้องนอนใหญ่</text>
           <text x="15.15" y="10.85" fontSize={isBlueprint ? '0.30' : '0.35'} fill={isBlueprint ? '#78716C' : '#4A443D'} textAnchor="middle" fontWeight="600">ห้องน้ำ 1</text>

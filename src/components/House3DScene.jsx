@@ -554,13 +554,13 @@ export default function House3DScene({
     addBox(scene, 4.0, fy, 10.45, 3.92, 0.02, 3.44, 0xffffff, { map: woodTex, roughness: 0.65 });
     addBox(scene, 12.15, fy, 9.95, 4.24, 0.02, 4.44, 0xffffff, { map: woodTex, roughness: 0.65 });
     addBox(scene, 15.15, fy, 8.45, 1.66, 0.02, 1.46, 0xffffff, { map: woodTex, roughness: 0.65 });
-    addBox(scene, 8.0, fy, 6.75, 3.92, 0.02, 6.84, 0xffffff, {
+    addBox(scene, 8.0, fy, 6.25, 3.92, 0.02, 5.84, 0xffffff, {
       map: marbleTex,
       physical: true,
       roughness: 0.28,
       clearcoat: 0.45
     });
-    addBox(scene, 8.0, fy - 0.01, 11.2, 3.92, 0.02, 1.94, 0xffffff, { map: bathTileTex, roughness: 0.7 });
+    addBox(scene, 8.0, fy - 0.01, 10.7, 3.92, 0.02, 2.94, 0xffffff, { map: bathTileTex, roughness: 0.7 });
     addBox(scene, 3.4, fy - 0.01, 7.95, 2.74, 0.02, 1.44, 0xffffff, { map: bathTileTex, roughness: 0.65 });
     addBox(scene, 15.15, fy - 0.01, 10.7, 1.64, 0.02, 2.94, 0xffffff, { map: bathTileTex, roughness: 0.65 });
 
@@ -704,7 +704,7 @@ export default function House3DScene({
     [3.0, 4.0, 5.0].forEach((wx) => addWindow(wx, wallBaseY + 1.35, 3.3, 0.70, 2.15, 0, 0xb88652, true));
     addWindow(16.0, wallBaseY + 1.45, 8.45, 1.25, 1.75, Math.PI / 2, 0xb88652, false);
     addWindow(3.9, wallBaseY + 1.45, 12.2, 1.60, 1.55, 0, 0x27272a, false);
-    addWindow(7.65, wallBaseY + 1.55, 12.2, 1.35, 1.15, 0, 0x27272a, false);
+    addWindow(7.35, wallBaseY + 1.55, 12.2, 1.20, 1.15, 0, 0x27272a, false);
     addWindow(2.0, wallBaseY + 1.85, 7.95, 0.55, 0.95, Math.PI / 2, 0x27272a, false);
     addWindow(16.0, wallBaseY + 1.85, 10.9, 0.55, 0.95, Math.PI / 2, 0x27272a, false);
     addWindow(10.55, wallBaseY + 1.55, 12.2, 0.50, 1.55, 0, 0x27272a, false);
@@ -835,44 +835,57 @@ export default function House3DScene({
     foliage.position.set(9.45, fl + 0.72, 3.85);
     scene.add(foliage);
 
-    // Dining Room
-    addBox(scene, 8.05, fl + 0.74, 7.95, 1.68, 0.06, 0.94, 0xd4a373, { map: woodTex, castShadow: true });
+    // Dining Room (shifted slightly North for moved kitchen wall z=9.2)
+    addBox(scene, 8.05, fl + 0.74, 7.75, 1.68, 0.06, 0.94, 0xd4a373, { map: woodTex, castShadow: true });
     [
-      [7.35, 7.58], [8.75, 7.58], [7.35, 8.32], [8.75, 8.32]
+      [7.35, 7.38], [8.75, 7.38], [7.35, 8.12], [8.75, 8.12]
     ].forEach(([lx, lz]) => addBox(scene, lx, fl + 0.36, lz, 0.07, 0.72, 0.07, 0xb88652));
     [7.52, 8.05, 8.58].forEach((cx) => {
-      addBox(scene, cx, fl + 0.44, 7.22, 0.42, 0.08, 0.40, 0xefe9dd, { castShadow: true });
-      addBox(scene, cx, fl + 0.68, 7.05, 0.42, 0.42, 0.07, 0xe7dfd1);
-      addBox(scene, cx, fl + 0.22, 7.22, 0.34, 0.42, 0.34, 0xb88652);
-      addBox(scene, cx, fl + 0.44, 8.68, 0.42, 0.08, 0.40, 0xefe9dd, { castShadow: true });
-      addBox(scene, cx, fl + 0.68, 8.85, 0.42, 0.42, 0.07, 0xe7dfd1);
-      addBox(scene, cx, fl + 0.22, 8.68, 0.34, 0.42, 0.34, 0xb88652);
+      addBox(scene, cx, fl + 0.44, 7.02, 0.42, 0.08, 0.40, 0xefe9dd, { castShadow: true });
+      addBox(scene, cx, fl + 0.68, 6.85, 0.42, 0.42, 0.07, 0xe7dfd1);
+      addBox(scene, cx, fl + 0.22, 7.02, 0.34, 0.42, 0.34, 0xb88652);
+      addBox(scene, cx, fl + 0.44, 8.48, 0.42, 0.08, 0.40, 0xefe9dd, { castShadow: true });
+      addBox(scene, cx, fl + 0.68, 8.65, 0.42, 0.42, 0.07, 0xe7dfd1);
+      addBox(scene, cx, fl + 0.22, 8.48, 0.34, 0.42, 0.34, 0xb88652);
     });
     [7.68, 8.42].forEach((lx) => {
       const shade = new THREE.Mesh(
         new THREE.ConeGeometry(0.20, 0.14, 24),
         new THREE.MeshStandardMaterial({ color: 0xc79560, emissive: 0xfef08a, emissiveIntensity: 0.3 })
       );
-      shade.position.set(lx, fl + 1.98, 7.95);
+      shade.position.set(lx, fl + 1.98, 7.75);
       scene.add(shade);
     });
 
-    // Kitchen (counter ends at x=8.97, keeping Back Door x=9.0..9.9 clear)
-    addBox(scene, 6.42, fl + 0.43, 11.42, 0.64, 0.86, 1.38, 0xfaf7f2, { castShadow: true });
-    addBox(scene, 7.55, fl + 0.43, 11.82, 2.85, 0.86, 0.64, 0xfaf7f2, { castShadow: true });
-    addBox(scene, 6.42, fl + 0.88, 11.42, 0.68, 0.05, 1.42, 0xd8d3c9, { physical: true, roughness: 0.25 });
-    addBox(scene, 7.55, fl + 0.88, 11.82, 2.89, 0.05, 0.68, 0xd8d3c9, { physical: true, roughness: 0.25 });
-    addBox(scene, 6.42, fl + 0.92, 11.35, 0.46, 0.03, 0.68, 0x18181b, { physical: true, roughness: 0.1, clearcoat: 0.9 });
-    addBox(scene, 7.85, fl + 0.91, 11.82, 0.68, 0.04, 0.44, 0x94a3b8, { metalness: 0.7, roughness: 0.25 });
-    addBox(scene, 6.42, fl + 2.02, 11.35, 0.52, 0.34, 0.78, 0xcbd5e1, { metalness: 0.55, roughness: 0.25 });
-    addBox(scene, 6.32, fl + 2.52, 11.35, 0.28, 0.68, 0.32, 0xcbd5e1, { metalness: 0.55, roughness: 0.25 });
-    addBox(scene, 6.46, fl + 0.92, 10.56, 0.72, 1.84, 0.72, 0xe2e8f0, {
+    // Kitchen 4x3m (fridge moved to NW head of counter, washing machine moved to old fridge spot beside D5)
+    addBox(scene, 6.42, fl + 0.43, 11.11, 0.64, 0.86, 2.02, 0xfaf7f2, { castShadow: true });
+    addBox(scene, 7.05, fl + 0.43, 11.82, 1.90, 0.86, 0.64, 0xfaf7f2, { castShadow: true });
+    addBox(scene, 6.42, fl + 0.88, 11.11, 0.68, 0.05, 2.06, 0xd8d3c9, { physical: true, roughness: 0.25 });
+    addBox(scene, 7.05, fl + 0.88, 11.82, 1.94, 0.05, 0.68, 0xd8d3c9, { physical: true, roughness: 0.25 });
+    addBox(scene, 6.42, fl + 0.92, 11.15, 0.46, 0.03, 0.68, 0x18181b, { physical: true, roughness: 0.1, clearcoat: 0.9 });
+    addBox(scene, 7.38, fl + 0.91, 11.82, 0.84, 0.04, 0.44, 0x94a3b8, { metalness: 0.7, roughness: 0.25 });
+    addBox(scene, 6.42, fl + 2.02, 11.15, 0.52, 0.34, 0.78, 0xcbd5e1, { metalness: 0.55, roughness: 0.25 });
+    addBox(scene, 6.32, fl + 2.52, 11.15, 0.28, 0.68, 0.32, 0xcbd5e1, { metalness: 0.55, roughness: 0.25 });
+    addBox(scene, 6.46, fl + 0.92, 9.68, 0.72, 1.84, 0.72, 0xe2e8f0, {
       physical: true,
       metalness: 0.35,
       roughness: 0.22,
       clearcoat: 0.5,
       castShadow: true
     });
+    // Washing Machine (moved from Storage to old fridge spot beside D5)
+    addBox(scene, 8.50, fl + 0.45, 11.74, 0.72, 0.88, 0.68, 0xfafaf9, { physical: true, roughness: 0.25, castShadow: true });
+    const washerDoor = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.22, 0.04, 24),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.2, metalness: 0.4 })
+    );
+    washerDoor.rotation.x = Math.PI / 2;
+    washerDoor.position.set(8.50, fl + 0.48, 11.39);
+    scene.add(washerDoor);
+    // Coffee Bar Cabinet (East wall inside kitchen)
+    addBox(scene, 9.70, fl + 0.43, 10.65, 0.44, 0.86, 1.20, 0xf3ede2, { castShadow: true });
+    addBox(scene, 9.70, fl + 0.88, 10.65, 0.48, 0.05, 1.24, 0xd4a373, { map: woodTex, castShadow: true });
+    addBox(scene, 9.72, fl + 1.07, 10.42, 0.28, 0.34, 0.26, 0x27272a, { metalness: 0.45, roughness: 0.25 });
 
     // Bathrooms 1 & 2
     addBox(scene, 15.15, fl + 1.05, 10.65, 1.52, 2.1, 0.04, 0xd8f3ff, { physical: true, transparent: true, opacity: 0.38, roughness: 0.08 });
@@ -920,16 +933,8 @@ export default function House3DScene({
     addBox(scene, 4.25, fl + 0.78, 6.48, 0.48, 0.68, 0.08, 0x78716c);
     addBox(scene, 2.30, fl + 1.32, 5.25, 0.45, 2.62, 3.65, 0xc79560, { map: woodTex, castShadow: true });
 
-    // Storage Room
-    addBox(scene, 5.48, fl + 0.45, 11.58, 0.70, 0.88, 0.68, 0xfafaf9, { physical: true, roughness: 0.25, castShadow: true });
-    const washerDoor = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.22, 0.22, 0.04, 24),
-      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.2, metalness: 0.4 })
-    );
-    washerDoor.rotation.x = Math.PI / 2;
-    washerDoor.position.set(5.48, fl + 0.48, 11.23);
-    scene.add(washerDoor);
-    addBox(scene, 2.40, fl + 1.05, 10.4, 0.52, 2.08, 2.85, 0xd8cfc2, { map: woodTex, castShadow: true });
+    // Storage Room (washer moved to kitchen)
+    addBox(scene, 2.38, fl + 1.05, 10.75, 0.48, 2.08, 2.00, 0xd8cfc2, { map: woodTex, castShadow: true });
 
     // 2 Cars in Garage
     const addCar = (cx, cz, bodyCol) => {
