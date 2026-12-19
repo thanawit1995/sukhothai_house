@@ -154,6 +154,44 @@ const INITIAL_NOTIFICATIONS = [
   }
 ];
 
+function isQuotaExceededError(err) {
+  if (!err) return false;
+  return (
+    err.name === 'QuotaExceededError' ||
+    err.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+    err.code === 22 ||
+    err.code === 1014
+  );
+}
+
+function safeSetStorageItem(key, value) {
+  try {
+    localStorage.setItem(key, value);
+    return { ok: true };
+  } catch (err) {
+    const isQuota = isQuotaExceededError(err);
+    const message = isQuota
+      ? 'พื้นที่จัดเก็บในเครื่องเต็ม ไม่สามารถบันทึกรูปภาพเพิ่มได้ กรุณาลบรูปหรือโน้ตเก่าที่ไม่ใช้แล้วลองใหม่อีกครั้ง'
+      : 'ไม่สามารถบันทึกข้อมูลลงเครื่องได้ กรุณาลองใหม่อีกครั้ง';
+    console.warn(`Failed to write localStorage key "${key}":`, err);
+    const wrapped = new Error(message);
+    wrapped.code = isQuota ? 'QUOTA_EXCEEDED' : 'STORAGE_ERROR';
+    wrapped.cause = err;
+    return { ok: false, error: wrapped, isQuota };
+  }
+}
+
+function applySyncedDataToStorage(serverData) {
+  if (!serverData) return;
+  if (serverData.notes) safeSetStorageItem('home_notes', JSON.stringify(serverData.notes));
+  if (serverData.stages) safeSetStorageItem('home_stages', JSON.stringify(serverData.stages));
+  if (serverData.expenses) safeSetStorageItem('home_expenses', JSON.stringify(serverData.expenses));
+  if (serverData.notifications) safeSetStorageItem('home_notifications', JSON.stringify(serverData.notifications));
+  if (serverData.houseImage) safeSetStorageItem('home_house_image', serverData.houseImage);
+  if (serverData.houseHotspots) safeSetStorageItem('home_house_hotspots', JSON.stringify(serverData.houseHotspots));
+  if (serverData.customTags) safeSetStorageItem('home_custom_tags', JSON.stringify(serverData.customTags));
+}
+
 export const StorageService = {
   // CUSTOM TAGS (Req 2)
   getCustomTags: () => {
@@ -171,7 +209,8 @@ export const StorageService = {
     const cleanTag = newTag.trim();
     if (!tags.includes(cleanTag)) {
       const updated = [...tags, cleanTag];
-      localStorage.setItem('home_custom_tags', JSON.stringify(updated));
+      const res = safeSetStorageItem('home_custom_tags', JSON.stringify(updated));
+      if (!res.ok) throw res.error;
       StorageService.triggerAutoSync();
       return updated;
     }
@@ -181,7 +220,8 @@ export const StorageService = {
   deleteCustomTag: (tagToDelete) => {
     const tags = StorageService.getCustomTags();
     const updated = tags.filter(t => t !== tagToDelete);
-    localStorage.setItem('home_custom_tags', JSON.stringify(updated));
+    const res = safeSetStorageItem('home_custom_tags', JSON.stringify(updated));
+    if (!res.ok) throw res.error;
     StorageService.triggerAutoSync();
     return updated;
   },
@@ -196,9 +236,10 @@ export const StorageService = {
     }
   },
 
-  saveNotes: (notes) => {
-    localStorage.setItem('home_notes', JSON.stringify(notes));
-    StorageService.triggerAutoSync();
+  saveNotes: (notes, { skipSync = false } = {}) => {
+    const res = safeSetStorageItem('home_notes', JSON.stringify(notes));
+    if (!res.ok) throw res.error;
+    if (!skipSync) StorageService.triggerAutoSync();
   },
 
   addNote: (note) => {
@@ -211,9 +252,9 @@ export const StorageService = {
       updatedAt: new Date().toISOString()
     };
     const updated = [newNote, ...notes];
-    StorageService.saveNotes(updated);
+    StorageService.saveNotes(updated, { skipSync: true });
     
-    // Notification for addition
+    // Notification for addition (triggers auto-sync once)
     StorageService.addNotification({
       title: `${newNote.createdBy} เพิ่มโน้ตใหม่`,
       message: newNote.title || 'โน้ตใหม่',
@@ -233,7 +274,7 @@ export const StorageService = {
       ...updates,
       updatedAt: new Date().toISOString()
     } : n);
-    StorageService.saveNotes(updated);
+    StorageService.saveNotes(updated, { skipSync: Boolean(currentUser) });
 
     // Notification for edit (Req 2)
     if (currentUser) {
@@ -253,7 +294,7 @@ export const StorageService = {
     const notes = StorageService.getNotes();
     const target = notes.find(n => n.id === id);
     const updated = notes.filter(n => n.id !== id);
-    StorageService.saveNotes(updated);
+    StorageService.saveNotes(updated, { skipSync: Boolean(currentUser) });
 
     // Notification for deletion (Req 2)
     if (currentUser) {
@@ -279,16 +320,17 @@ export const StorageService = {
     }
   },
 
-  saveStages: (stages) => {
-    localStorage.setItem('home_stages', JSON.stringify(stages));
-    StorageService.triggerAutoSync();
+  saveStages: (stages, { skipSync = false } = {}) => {
+    const res = safeSetStorageItem('home_stages', JSON.stringify(stages));
+    if (!res.ok) throw res.error;
+    if (!skipSync) StorageService.triggerAutoSync();
   },
 
   updateStage: (id, updates, currentUser) => {
     const stages = StorageService.getStages();
     const target = stages.find(s => s.id === id);
     const updated = stages.map(s => s.id === id ? { ...s, ...updates } : s);
-    StorageService.saveStages(updated);
+    StorageService.saveStages(updated, { skipSync: Boolean(currentUser) });
 
     // Notification for status update/edit (Req 2)
     if (currentUser) {
@@ -307,7 +349,7 @@ export const StorageService = {
     const stages = StorageService.getStages();
     const target = stages.find(s => s.id === id);
     const updated = stages.filter(s => s.id !== id);
-    StorageService.saveStages(updated);
+    StorageService.saveStages(updated, { skipSync: Boolean(currentUser) });
 
     // Notification for deletion (Req 2)
     if (currentUser) {
@@ -332,9 +374,10 @@ export const StorageService = {
     }
   },
 
-  saveExpenses: (expenses) => {
-    localStorage.setItem('home_expenses', JSON.stringify(expenses));
-    StorageService.triggerAutoSync();
+  saveExpenses: (expenses, { skipSync = false } = {}) => {
+    const res = safeSetStorageItem('home_expenses', JSON.stringify(expenses));
+    if (!res.ok) throw res.error;
+    if (!skipSync) StorageService.triggerAutoSync();
   },
 
   addExpense: (expense) => {
@@ -345,7 +388,7 @@ export const StorageService = {
       createdAt: new Date().toISOString()
     };
     const updated = [newExpense, ...expenses];
-    StorageService.saveExpenses(updated);
+    StorageService.saveExpenses(updated, { skipSync: true });
 
     StorageService.addNotification({
       title: `${newExpense.paidBy} บันทึกรายจ่าย ฿${Number(newExpense.amount).toLocaleString()}`,
@@ -362,7 +405,7 @@ export const StorageService = {
     const expenses = StorageService.getExpenses();
     const target = expenses.find(e => e.id === id);
     const updated = expenses.map(e => e.id === id ? { ...e, ...updates } : e);
-    StorageService.saveExpenses(updated);
+    StorageService.saveExpenses(updated, { skipSync: Boolean(currentUser) });
 
     // Notification for edit (Req 2)
     if (currentUser) {
@@ -382,7 +425,7 @@ export const StorageService = {
     const expenses = StorageService.getExpenses();
     const target = expenses.find(e => e.id === id);
     const updated = expenses.filter(e => e.id !== id);
-    StorageService.saveExpenses(updated);
+    StorageService.saveExpenses(updated, { skipSync: Boolean(currentUser) });
 
     // Notification for deletion (Req 2)
     if (currentUser) {
@@ -421,7 +464,7 @@ export const StorageService = {
       isRead: false
     };
     const updated = [newNoti, ...notis.slice(0, 30)];
-    localStorage.setItem('home_notifications', JSON.stringify(updated));
+    safeSetStorageItem('home_notifications', JSON.stringify(updated));
     StorageService.triggerAutoSync();
     return updated;
   },
@@ -429,7 +472,7 @@ export const StorageService = {
   markAllNotificationsRead: () => {
     const notis = StorageService.getNotifications();
     const updated = notis.map(n => ({ ...n, isRead: true }));
-    localStorage.setItem('home_notifications', JSON.stringify(updated));
+    safeSetStorageItem('home_notifications', JSON.stringify(updated));
     StorageService.triggerAutoSync();
     return updated;
   },
@@ -440,7 +483,8 @@ export const StorageService = {
   },
 
   saveHouseImage: (img) => {
-    localStorage.setItem('home_house_image', img);
+    const res = safeSetStorageItem('home_house_image', img);
+    if (!res.ok) throw res.error;
     StorageService.triggerAutoSync();
   },
 
@@ -454,7 +498,8 @@ export const StorageService = {
   },
 
   saveHouseHotspots: (hotspots) => {
-    localStorage.setItem('home_house_hotspots', JSON.stringify(hotspots));
+    const res = safeSetStorageItem('home_house_hotspots', JSON.stringify(hotspots));
+    if (!res.ok) throw res.error;
     StorageService.triggerAutoSync();
   },
 
@@ -464,7 +509,7 @@ export const StorageService = {
   },
 
   setLastSyncTime: (isoString) => {
-    localStorage.setItem('home_last_sync_time', isoString || new Date().toISOString());
+    safeSetStorageItem('home_last_sync_time', isoString || new Date().toISOString());
   },
 
   getLastSyncError: () => {
@@ -473,9 +518,13 @@ export const StorageService = {
 
   setLastSyncError: (err) => {
     if (err) {
-      localStorage.setItem('home_last_sync_error', typeof err === 'string' ? err : JSON.stringify(err));
+      safeSetStorageItem('home_last_sync_error', typeof err === 'string' ? err : JSON.stringify(err));
     } else {
-      localStorage.removeItem('home_last_sync_error');
+      try {
+        localStorage.removeItem('home_last_sync_error');
+      } catch {
+        // ignore storage removal errors
+      }
     }
   },
 
@@ -594,12 +643,21 @@ export const StorageService = {
       if (!parsed || typeof parsed !== 'object') {
         throw new Error('โครงสร้างไฟล์ไม่ถูกต้อง');
       }
-      if (parsed.notes) localStorage.setItem('home_notes', JSON.stringify(parsed.notes));
-      if (parsed.stages) localStorage.setItem('home_stages', JSON.stringify(parsed.stages));
-      if (parsed.expenses) localStorage.setItem('home_expenses', JSON.stringify(parsed.expenses));
-      if (parsed.notifications) localStorage.setItem('home_notifications', JSON.stringify(parsed.notifications));
-      if (parsed.houseImage) localStorage.setItem('home_house_image', parsed.houseImage);
-      if (parsed.houseHotspots) localStorage.setItem('home_house_hotspots', JSON.stringify(parsed.houseHotspots));
+      if (parsed.notes) {
+        const res = safeSetStorageItem('home_notes', JSON.stringify(parsed.notes));
+        if (!res.ok) throw res.error;
+      }
+      if (parsed.stages) {
+        const res = safeSetStorageItem('home_stages', JSON.stringify(parsed.stages));
+        if (!res.ok) throw res.error;
+      }
+      if (parsed.expenses) {
+        const res = safeSetStorageItem('home_expenses', JSON.stringify(parsed.expenses));
+        if (!res.ok) throw res.error;
+      }
+      if (parsed.notifications) safeSetStorageItem('home_notifications', JSON.stringify(parsed.notifications));
+      if (parsed.houseImage) safeSetStorageItem('home_house_image', parsed.houseImage);
+      if (parsed.houseHotspots) safeSetStorageItem('home_house_hotspots', JSON.stringify(parsed.houseHotspots));
 
       StorageService.triggerAutoSync();
       return { success: true, data: parsed };
@@ -684,13 +742,7 @@ export const StorageService = {
           StorageService.setLastSyncError(error.message);
         } else if (data && data.data) {
           const serverData = data.data;
-          if (serverData.notes) localStorage.setItem('home_notes', JSON.stringify(serverData.notes));
-          if (serverData.stages) localStorage.setItem('home_stages', JSON.stringify(serverData.stages));
-          if (serverData.expenses) localStorage.setItem('home_expenses', JSON.stringify(serverData.expenses));
-          if (serverData.notifications) localStorage.setItem('home_notifications', JSON.stringify(serverData.notifications));
-          if (serverData.houseImage) localStorage.setItem('home_house_image', serverData.houseImage);
-          if (serverData.houseHotspots) localStorage.setItem('home_house_hotspots', JSON.stringify(serverData.houseHotspots));
-          if (serverData.customTags) localStorage.setItem('home_custom_tags', JSON.stringify(serverData.customTags));
+          applySyncedDataToStorage(serverData);
           
           StorageService.setLastSyncTime(new Date().toISOString());
           StorageService.setLastSyncError(null);
@@ -711,12 +763,7 @@ export const StorageService = {
       if (res.ok) {
         const data = await res.json();
         if (data && data.timestamp) {
-          if (data.notes) localStorage.setItem('home_notes', JSON.stringify(data.notes));
-          if (data.stages) localStorage.setItem('home_stages', JSON.stringify(data.stages));
-          if (data.expenses) localStorage.setItem('home_expenses', JSON.stringify(data.expenses));
-          if (data.notifications) localStorage.setItem('home_notifications', JSON.stringify(data.notifications));
-          if (data.houseImage) localStorage.setItem('home_house_image', data.houseImage);
-          if (data.houseHotspots) localStorage.setItem('home_house_hotspots', JSON.stringify(data.houseHotspots));
+          applySyncedDataToStorage(data);
           return data;
         }
       }
@@ -743,13 +790,7 @@ export const StorageService = {
           (payload) => {
             if (payload?.new?.data) {
               const serverData = payload.new.data;
-              if (serverData.notes) localStorage.setItem('home_notes', JSON.stringify(serverData.notes));
-              if (serverData.stages) localStorage.setItem('home_stages', JSON.stringify(serverData.stages));
-              if (serverData.expenses) localStorage.setItem('home_expenses', JSON.stringify(serverData.expenses));
-              if (serverData.notifications) localStorage.setItem('home_notifications', JSON.stringify(serverData.notifications));
-              if (serverData.houseImage) localStorage.setItem('home_house_image', serverData.houseImage);
-              if (serverData.houseHotspots) localStorage.setItem('home_house_hotspots', JSON.stringify(serverData.houseHotspots));
-              if (serverData.customTags) localStorage.setItem('home_custom_tags', JSON.stringify(serverData.customTags));
+              applySyncedDataToStorage(serverData);
               
               StorageService.setLastSyncTime(new Date().toISOString());
               StorageService.setLastSyncError(null);

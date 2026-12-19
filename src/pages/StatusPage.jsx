@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CheckCircle2, Clock, Circle, Plus, Edit3, Image as ImageIcon, Trash2, X, GripVertical } from 'lucide-react';
+import { CheckCircle2, Clock, Circle, Plus, Edit3, Image as ImageIcon, Trash2, X, GripVertical, Loader2, AlertCircle } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import ImageViewerModal from '../components/ImageViewerModal';
+import { IMAGE_FILE_ACCEPT, processUploadedImage } from '../utils/imageUpload';
 
 export default function StatusPage({ stages, onUpdateStages, currentUser }) {
   const isJob = currentUser === 'JOB';
@@ -11,6 +12,8 @@ export default function StatusPage({ stages, onUpdateStages, currentUser }) {
   const [editTitle, setEditTitle] = useState('');
   const [editNotes, setEditNotes] = useState('');
   const [editPhoto, setEditPhoto] = useState(null);
+  const [isProcessingPhoto, setIsProcessingPhoto] = useState(false);
+  const [editError, setEditError] = useState('');
 
   const [isAddingStage, setIsAddingStage] = useState(false);
   const [newTitle, setNewTitle] = useState('');
@@ -83,31 +86,43 @@ export default function StatusPage({ stages, onUpdateStages, currentUser }) {
     setEditTitle(stage.title);
     setEditNotes(stage.notes || '');
     setEditPhoto(stage.photo || null);
+    setEditError('');
+    setIsProcessingPhoto(false);
   };
 
   // Save edit
   const handleSaveEdit = (e) => {
     e.preventDefault();
-    if (!editingStage) return;
+    if (!editingStage || isProcessingPhoto) return;
     const updated = stages.map(s => s.id === editingStage.id ? {
       ...s,
       title: editTitle.trim(),
       notes: editNotes.trim(),
       photo: editPhoto
     } : s);
-    onUpdateStages(updated);
-    setEditingStage(null);
+    try {
+      onUpdateStages(updated);
+      setEditError('');
+      setEditingStage(null);
+    } catch (err) {
+      setEditError(err?.message || 'ไม่สามารถบันทึกขั้นตอนได้ กรุณาลองใหม่อีกครั้ง');
+    }
   };
 
-  // Handle photo upload
-  const handlePhotoUpload = (e) => {
+  // Handle photo upload (JPEG, PNG, WebP, HEIC/HEIF -> compact JPEG)
+  const handlePhotoUpload = async (e) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setEditPhoto(reader.result);
-      };
-      reader.readAsDataURL(file);
+    e.target.value = '';
+    if (!file) return;
+    setEditError('');
+    setIsProcessingPhoto(true);
+    try {
+      const processedUrl = await processUploadedImage(file);
+      setEditPhoto(processedUrl);
+    } catch (err) {
+      setEditError(err?.message || 'ไม่สามารถอ่านไฟล์รูปภาพได้ กรุณาลองใหม่อีกครั้ง');
+    } finally {
+      setIsProcessingPhoto(false);
     }
   };
 
@@ -290,7 +305,7 @@ export default function StatusPage({ stages, onUpdateStages, currentUser }) {
       {/* Edit Stage Modal */}
       {editingStage && createPortal(
         <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
-          <form onSubmit={handleSaveEdit} className="w-full max-w-sm bg-white dark:bg-stone-900 rounded-3xl p-5 shadow-2xl border border-stone-200 dark:border-stone-800 space-y-3.5">
+          <form onSubmit={handleSaveEdit} className="w-full max-w-sm max-h-[90dvh] overflow-y-auto bg-white dark:bg-stone-900 rounded-3xl p-5 shadow-2xl border border-stone-200 dark:border-stone-800 space-y-3.5">
             <div className="flex items-center justify-between pb-2 border-b border-stone-100 dark:border-stone-800">
               <span className="text-sm font-bold text-stone-900 dark:text-stone-100">แก้ไขขั้นตอน</span>
               <button type="button" onClick={() => setEditingStage(null)} className="p-1 text-stone-400 dark:text-stone-500">
@@ -322,15 +337,23 @@ export default function StatusPage({ stages, onUpdateStages, currentUser }) {
             {/* Photo Upload for Status */}
             <div>
               <label className="text-[11px] font-bold text-stone-500 dark:text-stone-400 block mb-1">รูปหน้างานจริง</label>
-              <label className="flex items-center gap-2 p-2.5 rounded-2xl bg-stone-50 dark:bg-stone-800 border border-dashed border-stone-300 dark:border-stone-700 text-stone-600 dark:text-stone-300 text-xs cursor-pointer hover:bg-stone-100 dark:hover:bg-stone-750">
-                <ImageIcon className="w-4 h-4 text-amber-600" />
-                <span>📷 ถ่ายรูป / เลือกรูปจากเครื่อง</span>
-                <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
+              <label className={`flex items-center gap-2 p-2.5 rounded-2xl bg-stone-50 dark:bg-stone-800 border border-dashed border-stone-300 dark:border-stone-700 text-stone-600 dark:text-stone-300 text-xs ${isProcessingPhoto ? 'opacity-70 cursor-wait' : 'cursor-pointer hover:bg-stone-100 dark:hover:bg-stone-750'}`}>
+                {isProcessingPhoto ? (
+                  <Loader2 className="w-4 h-4 text-amber-600 animate-spin shrink-0" />
+                ) : (
+                  <ImageIcon className="w-4 h-4 text-amber-600 shrink-0" />
+                )}
+                <span>
+                  {isProcessingPhoto
+                    ? 'กำลังแปลงและย่อขนาดรูปภาพ...'
+                    : '📷 ถ่ายรูป / เลือกรูป (JPG, PNG, HEIC)'}
+                </span>
+                <input type="file" accept={IMAGE_FILE_ACCEPT} onChange={handlePhotoUpload} disabled={isProcessingPhoto} className="hidden" />
               </label>
 
               {editPhoto && (
                 <div className="relative mt-2 rounded-2xl overflow-hidden border border-stone-200 dark:border-stone-700 max-h-32 bg-stone-100 dark:bg-stone-800">
-                  <img src={editPhoto} alt="Stage preview" className="w-full h-full object-contain" />
+                  <img src={editPhoto} alt="Stage preview" className="w-full max-h-32 object-contain" />
                   <button
                     type="button"
                     onClick={() => setEditPhoto(null)}
@@ -338,6 +361,13 @@ export default function StatusPage({ stages, onUpdateStages, currentUser }) {
                   >
                     <X className="w-3 h-3" />
                   </button>
+                </div>
+              )}
+
+              {editError && (
+                <div className="mt-2 flex items-start gap-1.5 px-3 py-2 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[11px] font-medium">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  <span>{editError}</span>
                 </div>
               )}
             </div>
@@ -353,16 +383,20 @@ export default function StatusPage({ stages, onUpdateStages, currentUser }) {
               </button>
               <button
                 type="button"
-                onClick={() => setEditingStage(null)}
+                onClick={() => {
+                  setEditError('');
+                  setEditingStage(null);
+                }}
                 className="flex-1 py-2.5 rounded-2xl text-xs bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-bold"
               >
                 ยกเลิก
               </button>
               <button
                 type="submit"
-                className={`flex-1 py-2.5 rounded-2xl text-xs font-bold text-white shadow-md ${isJob ? 'bg-sky-600' : 'bg-rose-500'}`}
+                disabled={isProcessingPhoto}
+                className={`flex-1 py-2.5 rounded-2xl text-xs font-bold text-white shadow-md disabled:opacity-50 ${isJob ? 'bg-sky-600' : 'bg-rose-500'}`}
               >
-                บันทึก
+                {isProcessingPhoto ? 'กำลังประมวลผลรูป...' : 'บันทึก'}
               </button>
             </div>
           </form>

@@ -21,6 +21,7 @@ import {
   ArrowRight,
   Target
 } from 'lucide-react';
+import { compressDataUrl } from '../utils/imageUpload';
 
 const COLORS = [
   { id: 'red', hex: '#ef4444', label: 'แดง' },
@@ -154,6 +155,7 @@ export default function ImageViewerModal({ isOpen, src, alt = 'รูปภา�
 
   // UI state for Save button feedback
   const [isSavedFeedback, setIsSavedFeedback] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   // History stack for full Undo / Redo support (including Object Erasures and Shapes)
   const [strokes, setStrokes] = useState([]);
@@ -881,7 +883,7 @@ export default function ImageViewerModal({ isOpen, src, alt = 'รูปภา�
     document.body.removeChild(link);
   };
 
-  const handleSaveMergedImage = () => {
+  const handleSaveMergedImage = async () => {
     const img = imageRef.current;
     if (!img) return;
 
@@ -912,13 +914,20 @@ export default function ImageViewerModal({ isOpen, src, alt = 'รูปภา�
 
     const exportedDataUrl = offCanvas.toDataURL('image/jpeg', 0.94);
 
-    // 1. Download to user's device
-    handleDownload(exportedDataUrl);
-
-    // 2. Update note attachment if callback provided
+    // 1. Update note attachment first with a compact JPEG so localStorage quota is respected
+    setSaveError('');
     if (onSave) {
-      onSave(exportedDataUrl);
+      try {
+        const compactDataUrl = await compressDataUrl(exportedDataUrl);
+        await onSave(compactDataUrl);
+      } catch (err) {
+        setSaveError(err?.message || 'ไม่สามารถบันทึกรูปลงโน้ตได้ กรุณาลองใหม่อีกครั้ง');
+        return;
+      }
     }
+
+    // 2. Download to user's device
+    handleDownload(exportedDataUrl);
 
     // 3. Visual feedback
     setIsSavedFeedback(true);
@@ -1051,6 +1060,13 @@ export default function ImageViewerModal({ isOpen, src, alt = 'รูปภา�
           )}
         </div>
       </div>
+
+      {/* Save Error Banner */}
+      {saveError && (
+        <div className="z-30 mx-3 mt-1 px-3 py-2 rounded-2xl bg-rose-600/90 text-white text-xs font-medium text-center shadow-lg">
+          {saveError}
+        </div>
+      )}
 
       {/* ================= MAIN INTERACTIVE VIEWPORT ================= */}
       <div 

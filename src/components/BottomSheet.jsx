@@ -1,41 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Send, Image as ImageIcon, Edit3, Trash2, ZoomIn } from 'lucide-react';
-
-function readAndResizeImage(file, maxDim = 1400) {
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const dataUrl = reader.result;
-      if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) {
-        resolve(dataUrl);
-        return;
-      }
-      const img = new Image();
-      img.onload = () => {
-        const { width, height } = img;
-        if (width <= maxDim && height <= maxDim) {
-          resolve(dataUrl);
-          return;
-        }
-        const scale = Math.min(maxDim / width, maxDim / height);
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(width * scale);
-        canvas.height = Math.round(height * scale);
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(dataUrl);
-          return;
-        }
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', 0.85));
-      };
-      img.onerror = () => resolve(dataUrl);
-      img.src = dataUrl;
-    };
-    reader.readAsDataURL(file);
-  });
-}
+import { X, Send, Image as ImageIcon, Edit3, Trash2, ZoomIn, Loader2, AlertCircle } from 'lucide-react';
+import { IMAGE_FILE_ACCEPT, processUploadedImage } from '../utils/imageUpload';
 
 export default function BottomSheet({ 
   isOpen, 
@@ -54,6 +20,8 @@ export default function BottomSheet({
 }) {
   const [newNoteText, setNewNoteText] = useState('');
   const [noteImagePreview, setNoteImagePreview] = useState(null);
+  const [isProcessingImage, setIsProcessingImage] = useState(false);
+  const [noteError, setNoteError] = useState('');
   const fileInputRef = useRef(null);
   const isJob = currentUser === 'JOB';
 
@@ -68,6 +36,8 @@ export default function BottomSheet({
     } else {
       setNewNoteText('');
       setNoteImagePreview(null);
+      setIsProcessingImage(false);
+      setNoteError('');
     }
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
@@ -79,27 +49,41 @@ export default function BottomSheet({
 
   const handleNoteImageChange = async (e) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const result = await readAndResizeImage(file);
-    setNoteImagePreview(result);
     e.target.value = '';
+    if (!file) return;
+    setNoteError('');
+    setIsProcessingImage(true);
+    try {
+      const result = await processUploadedImage(file);
+      setNoteImagePreview(result);
+    } catch (err) {
+      setNoteError(err?.message || 'ไม่สามารถอ่านไฟล์รูปภาพได้ กรุณาลองใหม่อีกครั้ง');
+    } finally {
+      setIsProcessingImage(false);
+    }
   };
 
   const handleSubmitNote = (e) => {
     e.preventDefault();
+    if (isProcessingImage) return;
     if (!newNoteText.trim() && !noteImagePreview) return;
     const attachments = noteImagePreview
       ? [{ type: 'image', url: noteImagePreview, label: 'รูปประกอบโน้ต' }]
       : [];
-    onAddNote({
-      content: newNoteText.trim() || 'แนบรูปภาพประกอบ',
-      createdBy: currentUser,
-      title: title || 'โน้ตจุดสำคัญ',
-      attachments,
-      createdAt: new Date().toISOString()
-    });
-    setNewNoteText('');
-    setNoteImagePreview(null);
+    try {
+      onAddNote({
+        content: newNoteText.trim() || 'แนบรูปภาพประกอบ',
+        createdBy: currentUser,
+        title: title || 'โน้ตจุดสำคัญ',
+        attachments,
+        createdAt: new Date().toISOString()
+      });
+      setNewNoteText('');
+      setNoteImagePreview(null);
+      setNoteError('');
+    } catch (err) {
+      setNoteError(err?.message || 'ไม่สามารถบันทึกโน้ตได้ กรุณาลองใหม่อีกครั้ง');
+    }
   };
 
   const content = (
@@ -264,6 +248,13 @@ export default function BottomSheet({
 
         {/* Bottom Input Field for Adding Quick Note */}
         <div className="p-3 border-t border-stone-100 dark:border-stone-800 bg-stone-50 dark:bg-stone-950 pb-[max(env(safe-area-inset-bottom),14px)] space-y-2">
+          {noteError && (
+            <div className="flex items-start gap-1.5 px-3 py-2 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[11px] font-medium">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+              <span>{noteError}</span>
+            </div>
+          )}
+
           {noteImagePreview && (
             <div className="flex items-center gap-2 bg-white dark:bg-stone-900 p-1.5 rounded-2xl border border-stone-200 dark:border-stone-800">
               <button
@@ -292,18 +283,24 @@ export default function BottomSheet({
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept={IMAGE_FILE_ACCEPT}
               onChange={handleNoteImageChange}
+              disabled={isProcessingImage}
               className="hidden"
             />
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="w-10 h-10 rounded-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-stone-600 dark:text-stone-300 hover:border-amber-400 flex items-center justify-center shrink-0 active:scale-95 transition-all"
-              title="อัปโหลดรูปประกอบโน้ต"
+              disabled={isProcessingImage}
+              className="w-10 h-10 rounded-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-stone-600 dark:text-stone-300 hover:border-amber-400 flex items-center justify-center shrink-0 active:scale-95 transition-all disabled:opacity-60"
+              title="อัปโหลดรูปประกอบโน้ต (JPG, PNG, HEIC)"
               aria-label="อัปโหลดรูปประกอบโน้ต"
             >
-              <ImageIcon className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+              {isProcessingImage ? (
+                <Loader2 className="w-4 h-4 text-amber-600 dark:text-amber-400 animate-spin" />
+              ) : (
+                <ImageIcon className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+              )}
             </button>
 
             <div className="relative flex-1">
@@ -318,7 +315,7 @@ export default function BottomSheet({
             
             <button
               type="submit"
-              disabled={!newNoteText.trim() && !noteImagePreview}
+              disabled={isProcessingImage || (!newNoteText.trim() && !noteImagePreview)}
               className={`w-10 h-10 rounded-full flex items-center justify-center text-white transition-all active:scale-95 disabled:opacity-40 shrink-0 ${
                 isJob ? 'bg-sky-600 hover:bg-sky-700' : 'bg-rose-600 hover:bg-rose-700'
               }`}

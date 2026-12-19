@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Plus, DollarSign, Receipt, Trash2, Edit3, Image as ImageIcon, X, Calendar, User, Download, Check, Filter } from 'lucide-react';
+import { Plus, DollarSign, Receipt, Trash2, Edit3, Image as ImageIcon, X, Calendar, User, Download, Check, Filter, Loader2, AlertCircle } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import ImageViewerModal from '../components/ImageViewerModal';
+import { IMAGE_FILE_ACCEPT, processUploadedImage } from '../utils/imageUpload';
 
 export default function FinancePage({ expenses, onAddExpense, onUpdateExpense, onDeleteExpense, currentUser }) {
   const isJob = currentUser === 'JOB';
@@ -21,6 +22,8 @@ export default function FinancePage({ expenses, onAddExpense, onUpdateExpense, o
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [category, setCategory] = useState('ทั่วไป');
   const [slipImage, setSlipImage] = useState(null);
+  const [isProcessingSlip, setIsProcessingSlip] = useState(false);
+  const [formError, setFormError] = useState('');
 
   // Delete Confirmation State (Req 1)
   const [expenseToDelete, setExpenseToDelete] = useState(null);
@@ -40,15 +43,23 @@ export default function FinancePage({ expenses, onAddExpense, onUpdateExpense, o
     return true;
   });
 
-  // Handle slip upload from device (Req 3: preserve full ratio, no crop)
-  const handleSlipUpload = (e) => {
+  // Handle slip upload from device (Req 3: preserve full ratio, no crop; JPEG/PNG/HEIC -> compact JPEG)
+  const handleSlipUpload = async (e) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setSlipImage(reader.result);
-      };
-      reader.readAsDataURL(file);
+    e.target.value = '';
+    if (!file) return;
+    setFormError('');
+    setIsProcessingSlip(true);
+    try {
+      const processedUrl = await processUploadedImage(file, {
+        maxDim: 1400,
+        maxBytes: 280 * 1024
+      });
+      setSlipImage(processedUrl);
+    } catch (err) {
+      setFormError(err?.message || 'ไม่สามารถอ่านไฟล์รูปสลิปได้ กรุณาลองใหม่อีกครั้ง');
+    } finally {
+      setIsProcessingSlip(false);
     }
   };
 
@@ -59,6 +70,8 @@ export default function FinancePage({ expenses, onAddExpense, onUpdateExpense, o
     setDate(new Date().toISOString().split('T')[0]);
     setCategory('ทั่วไป');
     setSlipImage(null);
+    setFormError('');
+    setIsProcessingSlip(false);
     setEditingExpense(null);
     setIsAdding(true);
   };
@@ -71,35 +84,43 @@ export default function FinancePage({ expenses, onAddExpense, onUpdateExpense, o
     setDate(exp.date || new Date().toISOString().split('T')[0]);
     setCategory(exp.category || 'ทั่วไป');
     setSlipImage(exp.slipImage || null);
+    setFormError('');
+    setIsProcessingSlip(false);
     setIsAdding(true);
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (isProcessingSlip) return;
     if (!title.trim() || !amount) return;
 
-    if (editingExpense) {
-      onUpdateExpense(editingExpense.id, {
-        title: title.trim(),
-        amount: Number(amount),
-        paidBy,
-        date,
-        category,
-        slipImage
-      }, currentUser);
-    } else {
-      onAddExpense({
-        title: title.trim(),
-        amount: Number(amount),
-        paidBy,
-        date,
-        category,
-        slipImage
-      });
-    }
+    try {
+      if (editingExpense) {
+        onUpdateExpense(editingExpense.id, {
+          title: title.trim(),
+          amount: Number(amount),
+          paidBy,
+          date,
+          category,
+          slipImage
+        }, currentUser);
+      } else {
+        onAddExpense({
+          title: title.trim(),
+          amount: Number(amount),
+          paidBy,
+          date,
+          category,
+          slipImage
+        });
+      }
 
-    setIsAdding(false);
-    setEditingExpense(null);
+      setFormError('');
+      setIsAdding(false);
+      setEditingExpense(null);
+    } catch (err) {
+      setFormError(err?.message || 'ไม่สามารถบันทึกรายการได้ กรุณาลองใหม่อีกครั้ง');
+    }
   };
 
   return (
@@ -205,7 +226,7 @@ export default function FinancePage({ expenses, onAddExpense, onUpdateExpense, o
       {/* Add / Edit Transaction Drawer Modal */}
       {isAdding && createPortal(
         <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
-          <form onSubmit={handleSubmit} className="w-full max-w-sm bg-white dark:bg-stone-900 rounded-3xl p-5 shadow-2xl border border-stone-200 dark:border-stone-800 space-y-3">
+          <form onSubmit={handleSubmit} className="w-full max-w-sm max-h-[90dvh] overflow-y-auto bg-white dark:bg-stone-900 rounded-3xl p-5 shadow-2xl border border-stone-200 dark:border-stone-800 space-y-3">
             <div className="flex items-center justify-between pb-2 border-b border-stone-100 dark:border-stone-800">
               <span className="text-sm font-bold text-stone-800 dark:text-stone-100">
                 {editingExpense ? '✏️ แก้ไขรายการจ่าย' : '💸 บันทึกรายการจ่ายใหม่'}
@@ -279,15 +300,23 @@ export default function FinancePage({ expenses, onAddExpense, onUpdateExpense, o
             {/* Slip Upload from Device (Req 3: preserve proportion, no crop) */}
             <div>
               <label className="text-[11px] font-bold text-stone-500 dark:text-stone-400 block mb-1">แนบรูปสลิป / ใบเสร็จ</label>
-              <label className="flex items-center gap-2 p-2.5 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-dashed border-stone-300 dark:border-stone-700 text-stone-600 dark:text-stone-300 text-xs cursor-pointer hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors">
-                <Receipt className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                <span>📷 ถ่ายสลิป / อัพโหลดรูปจากเครื่อง</span>
-                <input type="file" accept="image/*" onChange={handleSlipUpload} className="hidden" />
+              <label className={`flex items-center gap-2 p-2.5 rounded-2xl bg-stone-50 dark:bg-stone-950 border border-dashed border-stone-300 dark:border-stone-700 text-stone-600 dark:text-stone-300 text-xs transition-colors ${isProcessingSlip ? 'opacity-70 cursor-wait' : 'cursor-pointer hover:bg-stone-100 dark:hover:bg-stone-800'}`}>
+                {isProcessingSlip ? (
+                  <Loader2 className="w-4 h-4 text-amber-600 dark:text-amber-400 animate-spin shrink-0" />
+                ) : (
+                  <Receipt className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                )}
+                <span>
+                  {isProcessingSlip
+                    ? 'กำลังแปลงและย่อขนาดรูปสลิป...'
+                    : '📷 ถ่ายสลิป / อัพโหลดรูป (JPG, PNG, HEIC)'}
+                </span>
+                <input type="file" accept={IMAGE_FILE_ACCEPT} onChange={handleSlipUpload} disabled={isProcessingSlip} className="hidden" />
               </label>
 
               {slipImage && (
                 <div className="relative mt-2 rounded-2xl overflow-hidden border border-stone-200 dark:border-stone-700 max-h-44 bg-stone-100 dark:bg-stone-950 p-1">
-                  <img src={slipImage} alt="Slip" className="w-full h-full max-h-40 object-contain mx-auto" />
+                  <img src={slipImage} alt="Slip" className="w-full max-h-40 object-contain mx-auto" />
                   <button
                     type="button"
                     onClick={() => setSlipImage(null)}
@@ -297,23 +326,34 @@ export default function FinancePage({ expenses, onAddExpense, onUpdateExpense, o
                   </button>
                 </div>
               )}
+
+              {formError && (
+                <div className="mt-2 flex items-start gap-1.5 px-3 py-2 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[11px] font-medium">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  <span>{formError}</span>
+                </div>
+              )}
             </div>
 
             <div className="flex gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setIsAdding(false)}
+                onClick={() => {
+                  setFormError('');
+                  setIsAdding(false);
+                }}
                 className="flex-1 py-2 text-xs bg-stone-100 dark:bg-stone-800 rounded-2xl text-stone-600 dark:text-stone-300 font-bold hover:bg-stone-200 dark:hover:bg-stone-700 transition-colors"
               >
                 ยกเลิก
               </button>
               <button
                 type="submit"
-                className={`flex-1 py-2 text-xs font-bold text-white rounded-2xl shadow-md ${
+                disabled={isProcessingSlip}
+                className={`flex-1 py-2 text-xs font-bold text-white rounded-2xl shadow-md disabled:opacity-50 ${
                   isJob ? 'bg-sky-600' : 'bg-rose-500'
                 }`}
               >
-                {editingExpense ? 'บันทึกการแก้ไข' : 'บันทึกรายการ'}
+                {isProcessingSlip ? 'กำลังประมวลผลรูป...' : (editingExpense ? 'บันทึกการแก้ไข' : 'บันทึกรายการ')}
               </button>
             </div>
           </form>

@@ -12,11 +12,14 @@ import {
   SlidersHorizontal, 
   Check,
   Pencil,
-  RotateCcw
+  RotateCcw,
+  Loader2,
+  AlertCircle
 } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import ImageViewerModal from '../components/ImageViewerModal';
 import { StorageService } from '../lib/storage';
+import { IMAGE_FILE_ACCEPT, processUploadedImage } from '../utils/imageUpload';
 
 const DEFAULT_TAGS = ['ไอเดีย', 'ด่วน', 'ราคา', 'สเปก', 'งานช่าง'];
 
@@ -54,7 +57,9 @@ export default function NotesPage({ notes, onAddNote, onUpdateNote, onDeleteNote
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [tag, setTag] = useState('ไอเดีย');
-  const [imagePreview, setImagePreview] = useState(null); // Base64 data URL
+  const [imagePreview, setImagePreview] = useState(null); // Compact JPEG data URL
+  const [isProcessingImage, setIsProcessingImage] = useState(false);
+  const [formError, setFormError] = useState('');
 
   // Edit Note State
   const [editingNote, setEditingNote] = useState(null);
@@ -62,6 +67,8 @@ export default function NotesPage({ notes, onAddNote, onUpdateNote, onDeleteNote
   const [editContent, setEditContent] = useState('');
   const [editTag, setEditTag] = useState('ไอเดีย');
   const [editImagePreview, setEditImagePreview] = useState(null);
+  const [isProcessingEditImage, setIsProcessingEditImage] = useState(false);
+  const [editError, setEditError] = useState('');
 
   // Delete Confirmation Modal State
   const [noteToDelete, setNoteToDelete] = useState(null);
@@ -127,26 +134,38 @@ export default function NotesPage({ notes, onAddNote, onUpdateNote, onDeleteNote
     }
   };
 
-  // Handle device photo upload
-  const handleImageUpload = (e) => {
+  // Handle device photo upload (JPEG, PNG, WebP, HEIC/HEIF -> compact JPEG)
+  const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setImagePreview(reader.result);
-      };
-      reader.readAsDataURL(file);
+    e.target.value = '';
+    if (!file) return;
+
+    setFormError('');
+    setIsProcessingImage(true);
+    try {
+      const processedUrl = await processUploadedImage(file);
+      setImagePreview(processedUrl);
+    } catch (err) {
+      setFormError(err?.message || 'ไม่สามารถอ่านไฟล์รูปภาพได้ กรุณาลองใหม่อีกครั้ง');
+    } finally {
+      setIsProcessingImage(false);
     }
   };
 
-  const handleEditImageUpload = (e) => {
+  const handleEditImageUpload = async (e) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setEditImagePreview(reader.result);
-      };
-      reader.readAsDataURL(file);
+    e.target.value = '';
+    if (!file) return;
+
+    setEditError('');
+    setIsProcessingEditImage(true);
+    try {
+      const processedUrl = await processUploadedImage(file);
+      setEditImagePreview(processedUrl);
+    } catch (err) {
+      setEditError(err?.message || 'ไม่สามารถอ่านไฟล์รูปภาพได้ กรุณาลองใหม่อีกครั้ง');
+    } finally {
+      setIsProcessingEditImage(false);
     }
   };
 
@@ -157,53 +176,72 @@ export default function NotesPage({ notes, onAddNote, onUpdateNote, onDeleteNote
     setEditTag(note.tag || 'ไอเดีย');
     const existingImg = note.attachments?.find(a => a.type === 'image')?.url || null;
     setEditImagePreview(existingImg);
+    setEditError('');
+    setIsProcessingEditImage(false);
   };
 
   const handleSaveEdit = (e) => {
     e.preventDefault();
-    if (!editContent.trim()) return;
+    if (isProcessingEditImage) return;
+    if (!editContent.trim() && !editImagePreview) {
+      setEditError('กรุณาพิมพ์รายละเอียดหรือแนบรูปภาพอย่างน้อย 1 อย่าง');
+      return;
+    }
 
     const attachments = [];
     if (editImagePreview) {
       attachments.push({ type: 'image', url: editImagePreview, label: 'รูปถ่าย' });
     }
 
-    if (onUpdateNote) {
-      onUpdateNote(editingNote.id, {
-        title: editTitle.trim() || 'บันทึก',
-        content: editContent.trim(),
-        tag: editTag,
-        attachments
-      });
+    try {
+      if (onUpdateNote) {
+        onUpdateNote(editingNote.id, {
+          title: editTitle.trim() || 'บันทึก',
+          content: editContent.trim() || 'แนบรูปภาพประกอบ',
+          tag: editTag,
+          attachments
+        });
+      }
+      setEditError('');
+      setEditingNote(null);
+    } catch (err) {
+      setEditError(err?.message || 'ไม่สามารถบันทึกการแก้ไขได้ กรุณาลองใหม่อีกครั้ง');
     }
-
-    setEditingNote(null);
   };
 
   const handleCreateNote = (e) => {
     e.preventDefault();
-    if (!content.trim()) return;
+    if (isProcessingImage) return;
+    if (!content.trim() && !imagePreview) {
+      setFormError('กรุณาพิมพ์รายละเอียดหรือแนบรูปภาพอย่างน้อย 1 อย่าง');
+      return;
+    }
 
     const attachments = [];
     if (imagePreview) {
       attachments.push({ type: 'image', url: imagePreview, label: 'รูปถ่าย' });
     }
 
-    onAddNote({
-      pageId: 'notes',
-      zoneId: 'general',
-      title: title.trim() || 'บันทึกใหม่',
-      content: content.trim(),
-      tag,
-      date: new Date().toISOString().split('T')[0],
-      attachments,
-      createdBy: currentUser
-    });
+    try {
+      onAddNote({
+        pageId: 'notes',
+        zoneId: 'general',
+        title: title.trim() || 'บันทึกใหม่',
+        content: content.trim() || 'แนบรูปภาพประกอบ',
+        tag,
+        date: new Date().toISOString().split('T')[0],
+        attachments,
+        createdBy: currentUser
+      });
 
-    setTitle('');
-    setContent('');
-    setImagePreview(null);
-    setIsAddingNote(false);
+      setTitle('');
+      setContent('');
+      setImagePreview(null);
+      setFormError('');
+      setIsAddingNote(false);
+    } catch (err) {
+      setFormError(err?.message || 'ไม่สามารถบันทึกโน้ตได้ กรุณาลองใหม่อีกครั้ง');
+    }
   };
 
   // Image Editor Save Callback (Req 3: Update image attachment or draft preview)
@@ -498,13 +536,22 @@ export default function NotesPage({ notes, onAddNote, onUpdateNote, onDeleteNote
 
           {/* Device Photo Upload & Live Editor Trigger (Req 3) */}
           <div className="space-y-2">
-            <label className="flex items-center gap-2 px-3 py-2 rounded-2xl bg-stone-50 dark:bg-stone-800 border border-dashed border-stone-300 dark:border-stone-700 text-stone-600 dark:text-stone-300 text-xs cursor-pointer hover:bg-stone-100 dark:hover:bg-stone-750 transition-colors">
-              <ImageIcon className="w-4 h-4 text-amber-600" />
-              <span>📷 อัพโหลดรูปถ่ายจากเครื่อง</span>
+            <label className={`flex items-center gap-2 px-3 py-2 rounded-2xl bg-stone-50 dark:bg-stone-800 border border-dashed border-stone-300 dark:border-stone-700 text-stone-600 dark:text-stone-300 text-xs transition-colors ${isProcessingImage ? 'opacity-70 cursor-wait' : 'cursor-pointer hover:bg-stone-100 dark:hover:bg-stone-750'}`}>
+              {isProcessingImage ? (
+                <Loader2 className="w-4 h-4 text-amber-600 animate-spin shrink-0" />
+              ) : (
+                <ImageIcon className="w-4 h-4 text-amber-600 shrink-0" />
+              )}
+              <span>
+                {isProcessingImage
+                  ? 'กำลังแปลงและย่อขนาดรูปภาพ...'
+                  : '📷 อัพโหลดรูปถ่ายจากเครื่อง (JPG, PNG, HEIC)'}
+              </span>
               <input
                 type="file"
-                accept="image/*"
+                accept={IMAGE_FILE_ACCEPT}
                 onChange={handleImageUpload}
+                disabled={isProcessingImage}
                 className="hidden"
               />
             </label>
@@ -514,7 +561,7 @@ export default function NotesPage({ notes, onAddNote, onUpdateNote, onDeleteNote
                 <img 
                   src={imagePreview} 
                   alt="Preview" 
-                  className="w-full h-full object-contain cursor-pointer"
+                  className="w-full max-h-40 object-contain cursor-pointer"
                   onClick={() => setViewingImage({
                     src: imagePreview,
                     alt: 'รูปโน้ตใหม่',
@@ -544,23 +591,34 @@ export default function NotesPage({ notes, onAddNote, onUpdateNote, onDeleteNote
                 </button>
               </div>
             )}
+
+            {formError && (
+              <div className="flex items-start gap-1.5 px-3 py-2 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[11px] font-medium">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>{formError}</span>
+              </div>
+            )}
           </div>
 
           <div className="flex gap-2 pt-1">
             <button
               type="button"
-              onClick={() => setIsAddingNote(false)}
+              onClick={() => {
+                setFormError('');
+                setIsAddingNote(false);
+              }}
               className="flex-1 py-2 rounded-2xl text-xs bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-bold"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
-              className={`flex-1 py-2 rounded-2xl text-xs font-bold text-white shadow-md ${
+              disabled={isProcessingImage}
+              className={`flex-1 py-2 rounded-2xl text-xs font-bold text-white shadow-md disabled:opacity-50 ${
                 isJob ? 'bg-sky-600' : 'bg-rose-500'
               }`}
             >
-              บันทึกโน้ต
+              {isProcessingImage ? 'กำลังประมวลผลรูป...' : 'บันทึกโน้ต'}
             </button>
           </div>
         </form>
@@ -671,7 +729,7 @@ export default function NotesPage({ notes, onAddNote, onUpdateNote, onDeleteNote
       {/* Edit Note Modal */}
       {editingNote && createPortal(
         <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
-          <form onSubmit={handleSaveEdit} className="w-full max-w-sm bg-white dark:bg-stone-900 rounded-3xl p-5 shadow-2xl border border-stone-200 dark:border-stone-800 space-y-3.5">
+          <form onSubmit={handleSaveEdit} className="w-full max-w-sm max-h-[90dvh] overflow-y-auto bg-white dark:bg-stone-900 rounded-3xl p-5 shadow-2xl border border-stone-200 dark:border-stone-800 space-y-3.5">
             <div className="flex items-center justify-between pb-2 border-b border-stone-100 dark:border-stone-800">
               <span className="text-sm font-bold text-stone-900 dark:text-stone-100">แก้ไขบันทึก / ไอเดีย</span>
               <button type="button" onClick={() => setEditingNote(null)} className="p-1 text-stone-400 dark:text-stone-500">
@@ -781,7 +839,6 @@ export default function NotesPage({ notes, onAddNote, onUpdateNote, onDeleteNote
                 onChange={(e) => setEditContent(e.target.value)}
                 placeholder="พิมพ์รายละเอียดที่ต้องการแก้ไข..."
                 className="w-full text-xs p-2.5 rounded-2xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500 focus:outline-none"
-                required
               />
             </div>
 
@@ -793,7 +850,7 @@ export default function NotesPage({ notes, onAddNote, onUpdateNote, onDeleteNote
                   <img 
                     src={editImagePreview} 
                     alt="Preview" 
-                    className="w-full h-full object-contain cursor-pointer"
+                    className="w-full max-h-36 object-contain cursor-pointer"
                     onClick={() => setViewingImage({
                       src: editImagePreview,
                       alt: 'รูปโน้ตที่กำลังแก้ไข',
@@ -823,34 +880,54 @@ export default function NotesPage({ notes, onAddNote, onUpdateNote, onDeleteNote
                   </button>
                 </div>
               ) : (
-                <label className="flex items-center justify-center gap-2 p-2.5 rounded-2xl border border-dashed border-stone-300 dark:border-stone-700 text-stone-500 dark:text-stone-400 text-xs cursor-pointer hover:bg-stone-50 dark:hover:bg-stone-800">
-                  <ImageIcon className="w-4 h-4 text-amber-500" />
-                  <span>เลือกรูปจากเครื่อง</span>
+                <label className={`flex items-center justify-center gap-2 p-2.5 rounded-2xl border border-dashed border-stone-300 dark:border-stone-700 text-stone-500 dark:text-stone-400 text-xs ${isProcessingEditImage ? 'opacity-70 cursor-wait' : 'cursor-pointer hover:bg-stone-50 dark:hover:bg-stone-800'}`}>
+                  {isProcessingEditImage ? (
+                    <Loader2 className="w-4 h-4 text-amber-500 animate-spin shrink-0" />
+                  ) : (
+                    <ImageIcon className="w-4 h-4 text-amber-500 shrink-0" />
+                  )}
+                  <span>
+                    {isProcessingEditImage
+                      ? 'กำลังแปลงและย่อขนาดรูปภาพ...'
+                      : 'เลือกรูปจากเครื่อง (JPG, PNG, HEIC)'}
+                  </span>
                   <input
                     type="file"
-                    accept="image/*"
+                    accept={IMAGE_FILE_ACCEPT}
                     onChange={handleEditImageUpload}
+                    disabled={isProcessingEditImage}
                     className="hidden"
                   />
                 </label>
+              )}
+
+              {editError && (
+                <div className="flex items-start gap-1.5 px-3 py-2 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[11px] font-medium">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  <span>{editError}</span>
+                </div>
               )}
             </div>
 
             <div className="flex gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setEditingNote(null)}
+                onClick={() => {
+                  setEditError('');
+                  setEditingNote(null);
+                }}
                 className="flex-1 py-2.5 rounded-2xl text-xs bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-bold"
               >
                 ยกเลิก
               </button>
               <button
                 type="submit"
-                className={`flex-1 py-2.5 rounded-2xl text-xs font-bold text-white shadow-md ${
+                disabled={isProcessingEditImage}
+                className={`flex-1 py-2.5 rounded-2xl text-xs font-bold text-white shadow-md disabled:opacity-50 ${
                   isJob ? 'bg-sky-600' : 'bg-rose-500'
                 }`}
               >
-                บันทึกการแก้ไข
+                {isProcessingEditImage ? 'กำลังประมวลผลรูป...' : 'บันทึกการแก้ไข'}
               </button>
             </div>
           </form>
