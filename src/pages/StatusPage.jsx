@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckCircle2, Clock, Circle, Plus, Edit3, Image as ImageIcon, Trash2, X, GripVertical, Loader2, AlertCircle } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
@@ -18,8 +18,183 @@ export default function StatusPage({ stages, onUpdateStages, currentUser }) {
   const [isAddingStage, setIsAddingStage] = useState(false);
   const [newTitle, setNewTitle] = useState('');
 
-  // Drag and Drop State (Req 4)
-  const [draggedIdx, setDraggedIdx] = useState(null);
+  // Pointer-based Drag and Drop State (Req 4: reliable on desktop & mobile, never gets stuck)
+  const [dragState, setDragState] = useState(null); // { sourceId, dropLineIdx } | null
+  const dragRef = useRef(null); // { sourceId, pointerId, handleEl, lastClientY, dropLineIdx }
+  const stageItemRefs = useRef(new Map());
+  const autoScrollRafRef = useRef(null);
+  const stagesRef = useRef(stages);
+
+  useEffect(() => {
+    stagesRef.current = stages;
+  }, [stages]);
+
+  const isDragging = dragState !== null;
+
+  useEffect(() => {
+    if (!isDragging) return undefined;
+    const prevUserSelect = document.body.style.userSelect;
+    const prevCursor = document.body.style.cursor;
+    document.body.style.userSelect = 'none';
+    document.body.style.cursor = 'grabbing';
+    return () => {
+      document.body.style.userSelect = prevUserSelect;
+      document.body.style.cursor = prevCursor;
+    };
+  }, [isDragging]);
+
+  const stopAutoScroll = useCallback(() => {
+    if (autoScrollRafRef.current !== null) {
+      cancelAnimationFrame(autoScrollRafRef.current);
+      autoScrollRafRef.current = null;
+    }
+  }, []);
+
+  const resetDrag = useCallback(() => {
+    stopAutoScroll();
+    const active = dragRef.current;
+    dragRef.current = null;
+    if (active?.handleEl && active.pointerId !== undefined) {
+      try {
+        if (active.handleEl.hasPointerCapture?.(active.pointerId)) {
+          active.handleEl.releasePointerCapture(active.pointerId);
+        }
+      } catch {
+        // ignore if pointer capture was already released
+      }
+    }
+    setDragState(null);
+  }, [stopAutoScroll]);
+
+  const computeDropLineIdx = useCallback((clientY) => {
+    const list = stagesRef.current;
+    for (let i = 0; i < list.length; i++) {
+      const el = stageItemRefs.current.get(list[i].id);
+      if (!el) continue;
+      const rect = el.getBoundingClientRect();
+      if (clientY < rect.top + rect.height / 2) {
+        return i;
+      }
+    }
+    return list.length;
+  }, []);
+
+  const updateDragFromClientY = useCallback((clientY) => {
+    const active = dragRef.current;
+    if (!active) return;
+    active.lastClientY = clientY;
+    const dropLineIdx = computeDropLineIdx(clientY);
+    if (active.dropLineIdx !== dropLineIdx) {
+      active.dropLineIdx = dropLineIdx;
+      setDragState({ sourceId: active.sourceId, dropLineIdx });
+    }
+  }, [computeDropLineIdx]);
+
+  const startAutoScrollLoop = useCallback(() => {
+    if (autoScrollRafRef.current !== null) return;
+    const tick = () => {
+      const active = dragRef.current;
+      if (!active) {
+        autoScrollRafRef.current = null;
+        return;
+      }
+      const edgePx = 88;
+      const maxSpeed = 14;
+      const y = active.lastClientY;
+      let delta = 0;
+      if (y < edgePx) {
+        delta = -Math.ceil(((edgePx - y) / edgePx) * maxSpeed);
+      } else if (y > window.innerHeight - edgePx) {
+        delta = Math.ceil(((y - (window.innerHeight - edgePx)) / edgePx) * maxSpeed);
+      }
+      if (delta !== 0) {
+        window.scrollBy(0, delta);
+        updateDragFromClientY(y);
+      }
+      autoScrollRafRef.current = requestAnimationFrame(tick);
+    };
+    autoScrollRafRef.current = requestAnimationFrame(tick);
+  }, [updateDragFromClientY]);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && dragRef.current) {
+        resetDrag();
+      }
+    };
+    const handleWindowBlur = () => {
+      if (dragRef.current) resetDrag();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('blur', handleWindowBlur);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('blur', handleWindowBlur);
+      resetDrag();
+    };
+  }, [resetDrag]);
+
+  const handleGripPointerDown = (e, stageId, index) => {
+    if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (dragRef.current) resetDrag();
+
+    const handleEl = e.currentTarget;
+    try {
+      handleEl.setPointerCapture?.(e.pointerId);
+    } catch {
+      // ignore if capture is unsupported
+    }
+
+    const initialDropLine = computeDropLineIdx(e.clientY);
+    dragRef.current = {
+      sourceId: stageId,
+      pointerId: e.pointerId,
+      handleEl,
+      lastClientY: e.clientY,
+      dropLineIdx: initialDropLine
+    };
+    setDragState({ sourceId: stageId, dropLineIdx: index });
+    startAutoScrollLoop();
+  };
+
+  const handleGripPointerMove = (e) => {
+    const active = dragRef.current;
+    if (!active || active.pointerId !== e.pointerId) return;
+    e.preventDefault();
+    updateDragFromClientY(e.clientY);
+  };
+
+  const handleGripPointerUp = (e) => {
+    const active = dragRef.current;
+    if (!active || active.pointerId !== e.pointerId) return;
+    e.preventDefault();
+
+    const list = stagesRef.current;
+    const sourceIdx = list.findIndex((s) => s.id === active.sourceId);
+    const dropLineIdx = computeDropLineIdx(e.clientY);
+    resetDrag();
+
+    if (sourceIdx === -1) return;
+    let destIdx = dropLineIdx;
+    if (sourceIdx < destIdx) destIdx -= 1;
+    if (destIdx === sourceIdx || destIdx < 0 || destIdx >= list.length) return;
+
+    const reordered = [...list];
+    const [moved] = reordered.splice(sourceIdx, 1);
+    reordered.splice(destIdx, 0, moved);
+    Promise.resolve(onUpdateStages(reordered)).catch((err) => {
+      console.warn('Failed to save reordered stages:', err);
+    });
+  };
+
+  const handleGripPointerCancel = (e) => {
+    const active = dragRef.current;
+    if (!active || active.pointerId !== e.pointerId) return;
+    resetDrag();
+  };
 
   // Delete Confirmation State (Req 1)
   const [stageToDelete, setStageToDelete] = useState(null);
@@ -40,28 +215,6 @@ export default function StatusPage({ stages, onUpdateStages, currentUser }) {
     const nextStatus = { todo: 'in_progress', in_progress: 'done', done: 'todo' };
     const updated = stages.map(s => s.id === id ? { ...s, status: nextStatus[s.status] || 'todo' } : s);
     onUpdateStages(updated);
-  };
-
-  // Drag and Drop Handlers (Req 4)
-  const handleDragStart = (e, index) => {
-    setDraggedIdx(index);
-    e.dataTransfer.setData('text/plain', index);
-  };
-
-  const handleDragOver = (e) => {
-    e.preventDefault();
-  };
-
-  const handleDrop = (e, targetIndex) => {
-    e.preventDefault();
-    const sourceIndex = draggedIdx !== null ? draggedIdx : Number(e.dataTransfer.getData('text/plain'));
-    if (sourceIndex === targetIndex || sourceIndex === null || isNaN(sourceIndex)) return;
-
-    const reordered = [...stages];
-    const [moved] = reordered.splice(sourceIndex, 1);
-    reordered.splice(targetIndex, 0, moved);
-    onUpdateStages(reordered);
-    setDraggedIdx(null);
   };
 
   // Add new stage
@@ -184,16 +337,38 @@ export default function StatusPage({ stages, onUpdateStages, currentUser }) {
           const isInProgress = stage.status === 'in_progress';
           const isPastActive = idx < lastActiveIndex;
           const isCurrentActive = idx === lastActiveIndex;
+          const sourceIdx = dragState ? stages.findIndex((s) => s.id === dragState.sourceId) : -1;
+          const isDraggingThis = dragState?.sourceId === stage.id;
+          const isNoOpDrop = dragState && (dragState.dropLineIdx === sourceIdx || dragState.dropLineIdx === sourceIdx + 1);
+          const showDropBefore = Boolean(dragState && !isNoOpDrop && dragState.dropLineIdx === idx);
+          const showDropAfter = Boolean(dragState && !isNoOpDrop && idx === stages.length - 1 && dragState.dropLineIdx === stages.length);
 
           return (
             <div 
-              key={stage.id} 
-              className={`relative flex items-start gap-3 transition-transform ${
-                draggedIdx === idx ? 'opacity-40 scale-98' : ''
+              key={stage.id}
+              ref={(el) => {
+                if (el) stageItemRefs.current.set(stage.id, el);
+                else stageItemRefs.current.delete(stage.id);
+              }}
+              className={`relative flex items-start gap-3 ${
+                isDraggingThis ? 'opacity-65 scale-[1.01] z-20' : ''
               }`}
-              onDragOver={handleDragOver}
-              onDrop={(e) => handleDrop(e, idx)}
             >
+              {/* Amber insertion line indicator above target card */}
+              {showDropBefore && (
+                <div className="pointer-events-none absolute -top-2 left-0 right-0 z-30 flex items-center">
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500 -ml-1 shadow-xs" />
+                  <div className="flex-1 h-[3px] rounded-full bg-amber-500 shadow-xs" />
+                </div>
+              )}
+
+              {/* Amber insertion line indicator below last card */}
+              {showDropAfter && (
+                <div className="pointer-events-none absolute -bottom-2 left-0 right-0 z-30 flex items-center">
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500 -ml-1 shadow-xs" />
+                  <div className="flex-1 h-[3px] rounded-full bg-amber-500 shadow-xs" />
+                </div>
+              )}
               
               {/* Dynamic Connected Line Segment down to next item (Req 3) */}
               {idx < stages.length - 1 && (
@@ -226,9 +401,9 @@ export default function StatusPage({ stages, onUpdateStages, currentUser }) {
 
               {/* Status Card (Req 3, 4, 5) */}
               <div 
-                draggable
-                onDragStart={(e) => handleDragStart(e, idx)}
-                className={`flex-1 p-3.5 rounded-3xl border transition-all ${
+                className={`flex-1 p-3.5 rounded-3xl border ${
+                  isDraggingThis ? 'shadow-lg ring-2 ring-amber-400 ' : 'transition-colors '
+                }${
                   isDone 
                     ? 'bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-200/80 dark:border-emerald-800/60 opacity-80' 
                     : isInProgress 
@@ -237,7 +412,7 @@ export default function StatusPage({ stages, onUpdateStages, currentUser }) {
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex-1 min-w-0" onClick={() => handleToggleStatus(stage.id)}>
+                  <div className="flex-1 min-w-0 cursor-pointer" onClick={() => handleToggleStatus(stage.id)}>
                     <div className="flex items-center gap-2 mb-0.5">
                       <span className="text-[10px] font-mono text-stone-400 dark:text-stone-500 font-bold">
                         #{idx + 1}
@@ -265,6 +440,7 @@ export default function StatusPage({ stages, onUpdateStages, currentUser }) {
                   {/* Actions: Drag Handle & Edit (Req 4: Removed arrow buttons!) */}
                   <div className="flex items-center gap-1 shrink-0">
                     <button
+                      type="button"
                       onClick={() => handleOpenEdit(stage)}
                       className="p-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-700 active:scale-90"
                       title="แก้ไข / ใส่รูป"
@@ -272,13 +448,23 @@ export default function StatusPage({ stages, onUpdateStages, currentUser }) {
                       <Edit3 className="w-3.5 h-3.5" />
                     </button>
 
-                    {/* Drag Handle Grip (Req 4) */}
-                    <div 
-                      className="p-1.5 text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-300 cursor-grab active:cursor-grabbing"
-                      title="กดค้างเพื่อลากสลับลำดับ"
+                    {/* Pointer-capture Drag Handle Grip (works on desktop & mobile) */}
+                    <button
+                      type="button"
+                      data-no-tab-swipe="true"
+                      onPointerDown={(e) => handleGripPointerDown(e, stage.id, idx)}
+                      onPointerMove={handleGripPointerMove}
+                      onPointerUp={handleGripPointerUp}
+                      onPointerCancel={handleGripPointerCancel}
+                      onLostPointerCapture={handleGripPointerCancel}
+                      className={`p-2 -mr-1 rounded-xl text-stone-400 dark:text-stone-500 hover:text-stone-700 dark:hover:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 touch-none select-none ${
+                        isDraggingThis ? 'cursor-grabbing text-amber-600 dark:text-amber-400' : 'cursor-grab'
+                      }`}
+                      title="กดค้างแล้วลากเพื่อสลับลำดับ"
+                      aria-label={`ลากสลับลำดับขั้นตอน ${idx + 1}`}
                     >
                       <GripVertical className="w-4 h-4" />
-                    </div>
+                    </button>
                   </div>
                 </div>
 
@@ -289,7 +475,7 @@ export default function StatusPage({ stages, onUpdateStages, currentUser }) {
                     className="mt-2.5 rounded-2xl overflow-hidden border border-stone-200 dark:border-stone-800 max-h-36 bg-stone-100 dark:bg-stone-800 cursor-pointer shadow-xs active:scale-98 transition-transform relative group"
                     title="แตะเพื่อดูภาพขนาดเต็ม / บันทึกลงเครื่อง"
                   >
-                    <img src={stage.photo} alt={stage.title} className="w-full h-full object-cover" />
+                    <img src={stage.photo} alt={stage.title} draggable={false} className="w-full max-h-36 object-cover select-none" />
                     <div className="absolute inset-0 bg-black/10 group-hover:bg-black/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                       <span className="text-[10px] bg-black/60 text-white px-2 py-0.5 rounded-full">ดูภาพเต็ม</span>
                     </div>
