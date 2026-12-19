@@ -133,6 +133,13 @@ export default function App() {
       if (serverData) {
         handleSyncData(serverData);
       }
+
+      // One-time migration: update remaining todo stages to the 7 contract payment milestones
+      const migrationRes = await StorageService.applyContractStagesMigration();
+      if (!cancelled && migrationRes?.changed && migrationRes.stages) {
+        setStages(migrationRes.stages);
+      }
+
       setIsSyncing(false);
       setSyncStatus(StorageService.getSyncStatus());
 

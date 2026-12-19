@@ -2,19 +2,75 @@ import { supabase, getSupabaseConfig } from './supabase';
 import { idbGetAll, idbSet } from './idb';
 import { compressDataUrl } from '../utils/imageUpload';
 
+const CONTRACT_STAGES_MIGRATION_KEY = 'home_stages_contract_2569_v1';
+
+// Default todo stages replaced by the 7 official contract payment milestones
+const REPLACED_DEFAULT_STAGE_IDS = new Set(['3', '4', '5', '6', '7', '10']);
+
+const CONTRACT_STAGES = [
+  {
+    id: 'stg_contract_1',
+    title: 'งวดงาน 1: วันโอนที่ดินชำระค่าที่ดินเต็มจำนวน',
+    status: 'todo',
+    photo: null,
+    notes: '100% ค่าที่ดิน • 1,316,000 บาท (สัญญาลงวันที่ 15 ธ.ค. 2569 • พื้นที่ 94 ตร.ว. • รวมทั้งสัญญา 3,500,000 บาท)'
+  },
+  {
+    id: 'stg_contract_2',
+    title: 'งวดงาน 2: เริ่มวางผัง, ลงเสาเข็ม, ขุดหลุม, งานโครงสร้างรากฐานตามแบบ',
+    status: 'todo',
+    photo: null,
+    notes: '10% ค่าก่อสร้าง • 218,400 บาท • นัดวันที่ 5 ม.ค. 2570 (เริ่มก่อสร้าง ม.ค. 2570 • ระยะเวลารวม 240 วัน)'
+  },
+  {
+    id: 'stg_contract_3',
+    title: 'งวดงาน 3: ถมหลุม, ติดตั้ง/เทคานคอดิน, เสาชั้น 1 และเทพื้นชั้น 1',
+    status: 'todo',
+    photo: null,
+    notes: '20% ค่าก่อสร้าง • 436,800 บาท • รายละเอียดตามสัญญา: เริ่มงาน, ถมหลุม, งานติดตั้งคานคอดิน, งานเทคานชั้น 1, งานติดตั้งเสาชั้น 1, เทเสาชั้น 1, เทพื้นชั้น 1'
+  },
+  {
+    id: 'stg_contract_4',
+    title: 'งวดงาน 4: เริ่มงานติดตั้งหลังคา, งานติดเชิงชาย, มุงหลังคา',
+    status: 'todo',
+    photo: null,
+    notes: '20% ค่าก่อสร้าง • 436,800 บาท'
+  },
+  {
+    id: 'stg_contract_5',
+    title: 'งวดงาน 5: ก่ออิฐแดง, ติดตั้งวงกบ, ฝังท่อไฟในผนัง, ประปา, ฉาบผนังทั้งหมด',
+    status: 'todo',
+    photo: null,
+    notes: '20% ค่าก่อสร้าง • 436,800 บาท • รายละเอียดตามสัญญา: เริ่มงานก่ออิฐแดง, งานติดตั้งวงกบ, งานฝังท่อไฟในผนัง, งานประปา, งานฉาบผนังภายนอก-ภายในทั้งหมด'
+  },
+  {
+    id: 'stg_contract_6',
+    title: 'งวดงาน 6: เดินระบบไฟฟ้า, ทำฝ้าเพดาน, ทาสีรองพื้น, สกิมโค้ทภายนอก-ภายใน',
+    status: 'todo',
+    photo: null,
+    notes: '20% ค่าก่อสร้าง • 436,800 บาท'
+  },
+  {
+    id: 'stg_contract_7',
+    title: 'งวดงาน 7: ปูกระเบื้อง, อุปกรณ์ไฟฟ้า, ประตู-หน้าต่าง, สุขภัณฑ์, ทาสี, เก็บงาน & ส่งมอบ',
+    status: 'todo',
+    photo: null,
+    notes: '10% ค่าก่อสร้าง • 218,400 บาท • รายละเอียดตามสัญญา: งานปูกระเบื้องทั้งหมด, ติดตั้งอุปกรณ์ไฟฟ้า, งานติดตั้งประตู-หน้าต่าง, งานติดตั้งสุขภัณฑ์, งานทาสีทั้งหมด, เก็บรายละเอียดของงานทั้งหมด, ส่งมอบงานตัวบ้าน'
+  }
+];
+
+const OWNER_EXTRA_STAGES = [
+  { id: '8', title: 'เดินท่อร้อยสาย LAN กล้องวงจรปิด (CCTV) & สายไฟมอเตอร์ประตู', status: 'todo', photo: null, notes: 'เตรียมท่อ PoE จุดกล้องรอบบ้านและโรงรถ' },
+  { id: '9', title: 'ติดตั้งระบบประตูรั้วเลื่อนเดี่ยว (เตรียมมอเตอร์ไฟฟ้า)', status: 'todo', photo: null, notes: 'ประตูบานเดียวตรงโรงรถ ไม่จอดรถในสวน' },
+  { id: '11', title: 'ต่อเติมลานซักล้างหลังบ้าน (เทคอนกรีตแยก Joint + กันสาด PU Foam)', status: 'todo', photo: null, notes: 'เว้นรอยต่อ Expansion Joint ไม่ยึดคานทับหลัง' },
+  { id: '12', title: 'งานบิวท์อินห้องทำงาน/ตู้ Master & สวน 10 ม. ฝั่งตะวันออก', status: 'todo', photo: null, notes: 'ชั้นหนังสือเต็มผนังตะวันตก & ตู้เสื้อผ้าขนานห้องน้ำ' }
+];
+
 const INITIAL_STAGES = [
   { id: '1', title: 'รังวัดที่ดิน RTK GNSS (๒๖.๒๒ x ๑๔.๔๕ ม.)', status: 'done', photo: './images/cadastral_survey.jpg', notes: 'ช่างรังวัดปักหมุดครบแล้ว แปลงหน้ากว้าง 26.22 เมตร ได้พื้นที่ ~95 ตร.ว.' },
   { id: '2', title: 'ยื่นแบบขออนุญาตก่อสร้างเทศบาล & ไฟชั่วคราว', status: 'in_progress', photo: null, notes: 'เตรียมยื่นเอกสารแบบสถาปัตย์ (Flip แปลนสมมาตร)' },
-  { id: '3', title: 'ปรับหน้าดิน & ถมระดับเสมอถนน +0.00 ม.', status: 'todo', photo: null, notes: '' },
-  { id: '4', title: 'วางผังอาคาร & ตอกเสาเข็ม (ชิดฝั่งทิศตะวันตก)', status: 'todo', photo: null, notes: 'ตัวบ้านชิดตะวันตก ติดบ้านเฟส 8 ช่วยบังแดดบ่าย' },
-  { id: '5', title: 'เทคานคอดิน + หล่อเสา ค.ส.ล. ยกพื้น +0.50 ม.', status: 'todo', photo: null, notes: '' },
-  { id: '6', title: 'โครงสร้างหลังคา & มุงกระเบื้องลอนเอลาบานา 25°', status: 'todo', photo: null, notes: '' },
-  { id: '7', title: 'ก่ออิฐมอญแดง & วางท่อประปา/ร้อยท่อไฟ', status: 'todo', photo: null, notes: '' },
-  { id: '8', title: 'เดินท่อร้อยสาย LAN กล้องวงจรปิด (CCTV) & สายไฟมอเตอร์ประตู', status: 'todo', photo: null, notes: 'เตรียมท่อ PoE จุดกล้องรอบบ้านและโรงรถ' },
-  { id: '9', title: 'ติดตั้งระบบประตูรั้วเลื่อนเดี่ยว (เตรียมมอเตอร์ไฟฟ้า)', status: 'todo', photo: null, notes: 'ประตูบานเดียวตรงโรงรถ ไม่จอดรถในสวน' },
-  { id: '10', title: 'ปูพื้นไวนิล SPC 4mm & กรุกระเบื้องห้องน้ำ', status: 'todo', photo: null, notes: '' },
-  { id: '11', title: 'ต่อเติมลานซักล้างหลังบ้าน (เทคอนกรีตแยก Joint + กันสาด PU Foam)', status: 'todo', photo: null, notes: 'เว้นรอยต่อ Expansion Joint ไม่ยึดคานทับหลัง' },
-  { id: '12', title: 'งานบิวท์อินห้องทำงาน/ตู้ Master & สวน 10 ม. ฝั่งตะวันออก', status: 'todo', photo: null, notes: 'ชั้นหนังสือเต็มผนังตะวันตก & ตู้เสื้อผ้าขนานห้องน้ำ' }
+  ...CONTRACT_STAGES,
+  ...OWNER_EXTRA_STAGES
 ];
 
 const INITIAL_EXPENSES = [
@@ -529,6 +585,40 @@ export const StorageService = {
     } finally {
       isCompacting = false;
     }
+  },
+
+  // One-time idempotent migration: replace unstarted default construction stages with
+  // the 7 official contract payment milestones while preserving all done/in_progress/photo/custom stages.
+  applyContractStagesMigration: async () => {
+    try {
+      if (localStorage.getItem(CONTRACT_STAGES_MIGRATION_KEY) === 'done') {
+        return { changed: false };
+      }
+    } catch {
+      // continue checking stage IDs if localStorage is restricted
+    }
+
+    const stages = StorageService.getStages();
+    if (stages.some((s) => String(s.id).startsWith('stg_contract_'))) {
+      safeSetStorageItem(CONTRACT_STAGES_MIGRATION_KEY, 'done');
+      return { changed: false };
+    }
+
+    const activeOrCompleted = stages.filter(
+      (s) => s.status === 'done' || s.status === 'in_progress' || Boolean(s.photo)
+    );
+    const remainingTodos = stages.filter(
+      (s) =>
+        s.status !== 'done' &&
+        s.status !== 'in_progress' &&
+        !s.photo &&
+        !REPLACED_DEFAULT_STAGE_IDS.has(String(s.id))
+    );
+
+    const migrated = [...activeOrCompleted, ...CONTRACT_STAGES, ...remainingTodos];
+    await StorageService.saveStages(migrated);
+    safeSetStorageItem(CONTRACT_STAGES_MIGRATION_KEY, 'done');
+    return { changed: true, stages: migrated };
   },
 
   // CUSTOM TAGS (Req 2)
