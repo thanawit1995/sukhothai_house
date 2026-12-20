@@ -13,8 +13,8 @@ export const OFFICIAL_ELECTRICAL_META = {
     { label: 'ออดกระดิ่ง (B.) & ปลั๊กอินเทอร์เน็ต (N) ข้าง MDB', height: '2.40 ม. จากพื้น (A-702)' }
   ],
   totals: {
-    duplexOutlets220V: 28, // 22 ปลั๊กกราวด์คู่ภายใน + 6 ปลั๊กกันน้ำ WP. (ไม่นับ (N) Internet)
-    indoorOutlets: 22,
+    duplexOutlets220V: 27, // 21 ปลั๊กกราวด์คู่ภายใน + 6 ปลั๊กกันน้ำ WP. (ไม่นับ TV / (N) Internet — ไม่มีปลั๊กข้างกล่อง H.)
+    indoorOutlets: 21,
     wpOutlets: 6,
     tvOutlets: 4,
     internetOutlets: 1,
@@ -93,9 +93,9 @@ export const OFFICIAL_ROOM_SUMMARY = [
     id: 'off_kitchen',
     room: '5. ห้องครัวปิด',
     gridRef: 'เสา C–D / แนว 1–2 (+0.40 ม.)',
-    outletsCount: 3,
-    outletsType: 'WP. 2 + ปลั๊กคู่ 1 (+ N 1)',
-    outletsDetail: '• ผนังด้านบนติดโถง (ข้างตู้ MDB): ออด B. + ปลั๊ก INTERNET (N) H=2.40 ม. (ไม่มีปลั๊กกราวด์คู่ 220V)\n• ผนังเคาน์เตอร์ครัว: ปลั๊กกันน้ำ WP. 2 จุด (มุมตู้เย็น & ข้างซิงก์) + ปลั๊กคู่ H=1.20 ม. 1 จุด (ข้างกล่องดูดควัน H.)',
+    outletsCount: 2,
+    outletsType: 'WP. 2 ชุด (+ N 1)',
+    outletsDetail: '• ผนังด้านบนติดโถง (ข้างตู้ MDB): ออด B. + ปลั๊ก INTERNET (N) H=2.40 ม. (ไม่มีปลั๊กกราวด์คู่ 220V)\n• ผนังเคาน์เตอร์ครัว: ปลั๊กกันน้ำ WP. 2 จุด (มุมตู้เย็นเดิม & ข้างซิงก์ H=1.20 ม.) — ไม่มีปลั๊กคู่ข้างกล่องดูดควัน H.',
     switchesCount: 1,
     switchesDetail: '• ข้างประตูบานเลื่อนครัว (ใกล้ตู้ MDB): สวิตช์ S 1 ปุ่ม คุมโคมไฟยาวในครัว 2 ชุด',
     lightsCount: 2,
@@ -263,9 +263,9 @@ export const ELECTRICAL_COMPARISON_ROWS = [
     newLights: 'ดาวน์ไลท์ 6 ดวง (ขยับพ้นตู้เสื้อผ้า)',
     deltaLights: 'เท่าเดิม (ขยับแนวโคม)',
     actionSummary: [
-      '🔄 ย้ายโต๊ะเครื่องแป้งไปไว้โถงหน้าห้องน้ำ 1 (ผนังตะวันออก) พร้อมปลั๊ก EO21 (H=1.2 ม.) และย้ายปลั๊กคู่ EO22 (H=0.5 ม.) มารวมที่ผนังทีวีห้องนอนใหญ่คู่กับ EO20 (H=1.2 ม.)',
+      '🔄 ย้ายปลั๊กผนังตู้เสื้อผ้า/ห้องน้ำ 1 ไปไว้ที่โต๊ะเครื่องแป้งโถงหน้าห้องน้ำ 1 (ผนังตะวันออก EO21 H=1.2 ม.) และคงปลั๊กผนังทีวีห้องนอนใหญ่ครบ 3 ชุด (EO20 H=1.2 ม., EO20B H=1.2 ม., EO22 H=0.5 ม.)',
       '🔄 เพิ่มตู้เสื้อผ้าเล็กยาว 1.00 ม. ต่อกับตู้ใหญ่ 2.00 ม. ตลอดแนวผนังห้องน้ำ 1 และย้ายหน้าต่าง W5-5 มาข้างเตียงฝั่งขวาไม่ให้ตู้เสื้อผ้าทับ',
-      '💡 ตัดสวิตช์ 2 ทางหัวเตียง (SW9) ออก ใช้สวิตช์ทางเดียว SW8 (S×2) หน้าประตูห้องนอนใหญ่จุดเดียว และแยกสวิตช์ไฟโถงแต่งตัวหน้าห้องน้ำ (SW10 S×2) • เพิ่มช่อง LAN CAT6 #2 (LAN2 H=0.5 ม.) ที่ผนังทีวีคู่ EO20/EO22 สำหรับต่อ Mesh Wi-Fi 6'
+      '💡 ตัดสวิตช์ 2 ทางหัวเตียง (SW9) ออก ใช้สวิตช์ทางเดียว SW8 (S×2) หน้าประตูห้องนอนใหญ่จุดเดียว และแยกสวิตช์ไฟโถงแต่งตัวหน้าห้องน้ำ (SW10 S×2) • ตัด TV Port ออก • เพิ่มช่อง LAN CAT6 #2 (LAN2 H=0.5 ม.) ที่ผนังทีวีคู่ชุดปลั๊กสำหรับต่อ Mesh Wi-Fi 6'
     ]
   },
   {
@@ -273,9 +273,9 @@ export const ELECTRICAL_COMPARISON_ROWS = [
     zoneName: 'ห้องครัวปิด 4×3 ม. (+ซักผ้า) + พื้นตากผ้าเดิม',
     statusBadge: 'ขยาย 4×3 ม. + ย้ายตู้เย็น & เครื่องซักผ้า',
     statusColor: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300',
-    oldOutlets: 'WP 2 + H=1.2 (+ N H=2.40) + WP นอก 1',
-    newOutlets: 'WP 1.2 ซักผ้า + WP 0.5 ตู้เย็น + WP 1.2 เคาน์เตอร์ + นอก 1',
-    deltaOutlets: 'เท่าเดิม (ย้าย EO5 เข้า • ตัดตู้กาแฟ & N)',
+    oldOutlets: 'WP 2 (+ N H=2.40) + WP นอก 1',
+    newOutlets: 'WP 1.2 ซักผ้า + WP 0.5 ตู้เย็น + WP 1.2 ซิงก์ + นอก 1',
+    deltaOutlets: '+1 ชุด (ได้ EO14 จากโต๊ะอาหาร • ไม่มีปลั๊กข้าง H.)',
     oldSwitches: 'S ทางเดียว 1 ปุ่ม (ไฟครัว)',
     newSwitches: 'S ทางเดียว 1 ปุ่ม (ขยับตามผนังครัวใหม่)',
     deltaSwitches: 'คงเดิม 1 ปุ่ม (ตัดสวิตช์หลังบ้าน)',
@@ -331,10 +331,10 @@ export const ELECTRICAL_COMPARISON_ROWS = [
 
 export const COMPARISON_GRAND_SUMMARY = {
   outlets: {
-    oldTotal: 28,
-    newTotal: 32,
-    exactNewTotal: 32,
-    diffText: '+4 ชุดสุทธิ (เดิม 28 → ใหม่ 32 • ตัด EO12 ตู้กาแฟ & EO16 ข้าง MDB • ย้าย (N) ไปห้องทำงาน • CCTV 5 จุด)'
+    oldTotal: 27,
+    newTotal: 33,
+    exactNewTotal: 33,
+    diffText: '+6 ชุดสุทธิ (เฉพาะเต้ารับ 220V ไม่รวม TV/LAN • เดิม 27 → ใหม่ 33 • CCTV 5 + สวน 1 • ย้ายปลั๊กโต๊ะอาหาร→ตู้เย็นครัว)'
   },
   switches: {
     oldTotalButtons: 22,
@@ -376,15 +376,16 @@ export const NEW_ELECTRICAL_PLAN_POINTS = {
     { id: 'EO13', x: 9.30, y: 3.55, height: 'H=2.8', mapTag: 'C6 2.8', label: 'ปลั๊กฝ้า 220V กล้อง C6 H=2.8', kind: 'cctv', room: 'มุมขวาบนประตูหน้า' },
     // Kitchen 4x3m & Rear (3 kitchen + 1 rear = 4 — washer EO5 at old fridge spot, fridge EO14 at NW head of counter, counter EO15; coffee bar EO12 & EO16 removed; Internet (N) moved to LAN0 in Home Office)
     { id: 'EO5', x: 8.50, y: 12.02, height: 'H=1.2', mapTag: 'WP 1.2', label: 'WP. เครื่องซักผ้า/อบผ้า (ย้ายมาตำแหน่งตู้เย็นเดิมข้างประตู D5 แยก RCBO + น้ำดี/น้ำทิ้ง) H=1.2', kind: 'wp', room: 'ห้องครัว' },
-    { id: 'EO14', x: 6.38, y: 9.70, height: 'H=0.5', mapTag: 'WP 0.5', label: 'WP. หลังตู้เย็น (หัวเคาน์เตอร์ครัวฝั่งเหนือ พื้นที่เพิ่มใหม่ 4×3 ม.) H=0.5', kind: 'wp', room: 'ห้องครัว' },
+    { id: 'EO14', x: 6.38, y: 9.70, height: 'H=0.5', mapTag: 'WP 0.5', label: 'WP. หลังตู้เย็น (ย้ายมาจากโซนโต๊ะอาหาร • หัวเคาน์เตอร์ครัวฝั่งเหนือ) H=0.5', kind: 'wp', room: 'ห้องครัว' },
     { id: 'EO15', x: 6.38, y: 12.02, height: 'H=1.2', mapTag: 'WP 1.2', label: 'WP. เคาน์เตอร์ครัวผนังใต้ซ้ายของซิงก์/W7 H=1.2', kind: 'wp', room: 'ห้องครัว' },
     { id: 'EO17', x: 8.45, y: 12.50, height: 'H=1.2', mapTag: 'WP 1.2', label: 'WP. นอกหลังครัวพ้น W7 H=1.2', kind: 'wp', room: 'พื้นตากผ้า' },
     // Master Bedroom (6 — wardrobe 2.00m + small wardrobe 1.00m + vanity in Bath 1 alcove)
     { id: 'EO18', x: 10.92, y: 11.96, height: 'H=0.5', mapTag: 'H=0.5', label: 'ปลั๊กหัวเตียงซ้าย (พ้น W5-4) H=0.5', kind: 'indoor', room: 'ห้องนอนใหญ่' },
     { id: 'EO19', x: 12.68, y: 11.96, height: 'H=0.5', mapTag: 'H=0.5', label: 'ปลั๊กหัวเตียงขวา (พ้น W5-5 ที่ย้ายใหม่) H=0.5', kind: 'indoor', room: 'ห้องนอนใหญ่' },
-    { id: 'EO20', x: 11.65, y: 7.95, height: 'H=1.2', mapTag: 'H=1.2', label: 'ปลั๊กคู่×2 ทีวี H=1.2 (ช่อง LAN Mesh อยู่ระดับ H=0.5)', kind: 'indoor', room: 'ห้องนอนใหญ่' },
-    { id: 'EO21', x: 15.72, y: 8.32, height: 'H=1.2', mapTag: 'H=1.2', label: 'ปลั๊กบนโต๊ะเครื่องแป้ง หน้าห้องน้ำ 1 (ไดร์เป่าผม/เครื่องหนีบ) H=1.2', kind: 'indoor', room: 'ห้องนอนใหญ่' },
-    { id: 'EO22', x: 12.25, y: 7.95, height: 'H=0.5', mapTag: 'H=0.5', label: 'ปลั๊กคู่ล่างโซนทีวี ห้องนอนใหญ่ (คู่กับ EO20) H=0.5', kind: 'indoor', room: 'ห้องนอนใหญ่' },
+    { id: 'EO20', x: 11.15, y: 7.95, height: 'H=1.2', mapTag: 'H=1.2', label: 'ปลั๊กคู่ทีวีชุดที่ 1 ห้องนอนใหญ่ H=1.2', kind: 'indoor', room: 'ห้องนอนใหญ่' },
+    { id: 'EO20B', x: 11.72, y: 7.95, height: 'H=1.2', mapTag: 'H=1.2', label: 'ปลั๊กคู่ทีวีชุดที่ 2 ห้องนอนใหญ่ (ครบ 3 ชุดตามเดิม) H=1.2', kind: 'indoor', room: 'ห้องนอนใหญ่' },
+    { id: 'EO21', x: 15.72, y: 8.32, height: 'H=1.2', mapTag: 'H=1.2', label: 'ปลั๊กบนโต๊ะเครื่องแป้ง หน้าห้องน้ำ 1 (ย้ายจากผนังตู้เสื้อผ้า ปรับสูง H=1.2) H=1.2', kind: 'indoor', room: 'ห้องนอนใหญ่' },
+    { id: 'EO22', x: 12.29, y: 7.95, height: 'H=0.5', mapTag: 'H=0.5', label: 'ปลั๊กคู่ทีวีชุดที่ 3 (ล่าง) ห้องนอนใหญ่ H=0.5', kind: 'indoor', room: 'ห้องนอนใหญ่' },
     // Bathrooms (2)
     { id: 'EO23', x: 4.55, y: 7.45, height: 'H=1.2', mapTag: 'WP 1.2', label: 'WP. ข้างอ่างล้างหน้า ห้องน้ำ 2 H=1.2', kind: 'wp', room: 'ห้องน้ำ 2' },
     { id: 'EO24', x: 15.70, y: 9.65, height: 'H=1.2', mapTag: 'WP 1.2', label: 'WP. ข้างอ่างล้างหน้า ห้องน้ำ 1 H=1.2', kind: 'wp', room: 'ห้องน้ำ 1' },
@@ -691,7 +692,7 @@ export const NEW_ELECTRICAL_PLAN_POINTS = {
     },
     {
       id: 'LAN2',
-      x: 12.88,
+      x: 12.92,
       y: 7.95,
       height: 'H=0.5',
       mapTag: 'LAN 0.5',
@@ -721,7 +722,7 @@ export const NEW_ELECTRICAL_PLAN_POINTS = {
         { x: 5.32, y: 6.52 },
         { x: 6.15, y: 7.12 },
         { x: 10.00, y: 7.62 },
-        { x: 12.88, y: 7.95 }
+        { x: 12.92, y: 7.95 }
       ]
     }
   ]

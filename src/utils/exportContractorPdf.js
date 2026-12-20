@@ -58,9 +58,9 @@ const PDF_ELECTRICAL_COMPARISON_ROWS = [
   {
     zoneName: 'ห้องครัวปิด 4×3 ม. (+ เครื่องซักผ้า)',
     statusBadge: 'ขยาย 4×3 ม. + ย้ายเครื่องซักผ้า',
-    oldOutlets: 'WP 2 + คู่ 1 (+ N H=2.40) + WP นอก 1',
+    oldOutlets: 'WP 2 (+ N H=2.40) + WP นอก 1',
     newOutlets: 'WP 0.5 (EO14) + WP 1.2 (EO5, EO15) + นอก 1',
-    deltaOutlets: 'เท่าเดิม (ย้าย N ไปห้องทำงาน)',
+    deltaOutlets: '+1 ชุด (ได้ EO14 จากโต๊ะอาหาร • ย้าย N ไปห้องทำงาน)',
     oldSwitches: 'S ทางเดียว 1 ปุ่ม',
     newSwitches: 'SW6 ทางเดียว 1 ปุ่ม',
     deltaSwitches: 'คงเดิม 1 ปุ่ม',
@@ -114,8 +114,8 @@ const PDF_ELECTRICAL_COMPARISON_ROWS = [
     zoneName: 'ห้องนอนใหญ่ (Master Bedroom)',
     statusBadge: 'ย้าย AIR-4 + LAN2 + สวิตช์ทางเดียว',
     oldOutlets: '6 ชุด + 1 TV + AIR-4',
-    newOutlets: '6 ชุด + 1 LAN2 + AIR-4 (ตัด TV)',
-    deltaOutlets: 'ตัด TV 1 จุด (+1 LAN)',
+    newOutlets: '6 ชุด (ทีวี 3 + หัวเตียง 2 + โต๊ะแป้ง 1) + AIR-4',
+    deltaOutlets: 'ครบ 6 ชุด (ตัด TV • +LAN2)',
     oldSwitches: 'S2 4 ปุ่ม + S 1 ปุ่ม',
     newSwitches: 'SW8 S×2 + SW10 S×2 (ทางเดียว)',
     deltaSwitches: 'ลด 1 ปุ่ม',
@@ -124,7 +124,7 @@ const PDF_ELECTRICAL_COMPARISON_ROWS = [
     deltaLights: 'คงเดิม 6 ดวง',
     actions: [
       'ย้ายแอร์ AIR-4 มาผนังทิศตะวันตกเป่าข้างเตียง (คง CDU-4 นอกบ้าน)',
-      'ยกปลั๊กหัวเตียง EO18/EO19 (H=0.30→0.50 ม.) • ย้าย EO21 (H=1.2 ม.) ไปผนังตะวันออกโถงหน้าห้องน้ำ 1 • ย้าย EO22 (H=0.5 ม.) มารวมผนังทีวีคู่ EO20 (H=1.2 ม.) • ตัด TV Port ออก • เพิ่ม LAN2 (H=0.5 ม.)',
+      'ยกปลั๊กหัวเตียง EO18/EO19 (H=0.30→0.50 ม.) • ย้ายปลั๊กผนังตู้เสื้อผ้าไปโต๊ะเครื่องแป้งหน้าห้องน้ำ 1 (EO21 H=1.2 ม.) • ผนังทีวีครบ 3 ชุด (EO20 H=1.2 ม., EO20B H=1.2 ม., EO22 H=0.5 ม.) • ตัด TV Port ออก • เพิ่ม LAN2 (H=0.5 ม.)',
       'ตัดสวิตช์สองทางหัวเตียง ใช้ SW8 (S×2) หน้าประตูจุดเดียว • ย้าย SW10 (S×2) หน้าประตู D4-B1 ทิศเหนือ'
     ]
   },
@@ -1114,9 +1114,9 @@ function buildContractorSpecHtml() {
 
       <div class="kpi-grid">
         <div class="kpi-card">
-          <div class="kpi-label">ปลั๊กไฟ 220V (รวม WP/CCTV)</div>
+          <div class="kpi-label">ปลั๊กไฟ 220V (ไม่รวม TV/LAN)</div>
           <div class="kpi-value">${COMPARISON_GRAND_SUMMARY.outlets.oldTotal} → ${COMPARISON_GRAND_SUMMARY.outlets.newTotal} ชุด</div>
-          <div class="kpi-sub">+4 ชุดสุทธิ • ยก H=0.30 → H=0.50 ม. ทั้งบ้าน • CCTV 5 จุด</div>
+          <div class="kpi-sub">+6 ชุดสุทธิ • ยก H=0.30 → H=0.50 ม. • CCTV 5 + สวน 1</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">สวิตช์ทางเดียว (S)</div>
