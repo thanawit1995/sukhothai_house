@@ -8,12 +8,12 @@ export const MODEL_SPECS = {
   C230: { label: 'Tapo C230', short: 'C230', fov: 108, color: '#D97706', desc: '3K 5MP Indoor 360°', zone: 'interior', canPan: true, h500Channels: 1 }
 };
 
-// Core Hub Location in Home Office (Under AIR-2: Tapo H500 + ISP Modem + UPS)
+// Core Hub Location in Home Office (South Wall: Tapo H500 + ISP Modem + UPS)
 export const HUB_CORE_POS = { x: 4.05, y: 6.95 };
 
-// ISP Main Modem/Router (Under AIR-2 in Home Office) + 1x Mesh Wi-Fi 6 Satellite Node (Master Bedroom TV Wall H=1.20m)
+// ISP Main Modem/Router (South Wall in Home Office) + 1x Mesh Wi-Fi 6 Satellite Node (Master Bedroom TV Wall H=1.20m)
 export const RECOMMENDED_MESH = [
-  { id: 'R1', name: 'ISP Modem/Router หลัก (ห้องทำงานใต้ AIR-2)', short: 'Modem หลัก', x: 4.05, y: 6.80, role: 'main', color: '#4F46E5' },
+  { id: 'R1', name: 'ISP Modem/Router หลัก (ผนังใต้ห้องทำงาน)', short: 'Modem หลัก', x: 4.05, y: 6.80, role: 'main', color: '#4F46E5' },
   { id: 'M1', name: 'Mesh 1 ตัวลูก (ห้องนอนใหญ่ H=1.20ม.)', short: 'Mesh ห้องนอน', x: 12.88, y: 8.05, role: 'satellite', color: '#7C3AED' }
 ];
 

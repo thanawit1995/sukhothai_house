@@ -333,7 +333,7 @@ export default function ElectricalSystemTab() {
     setSelectedPoint({
       badge: `${lp.id} • ${lp.height}`,
       title: `${lp.room}: ${lp.label}`,
-      desc: 'เดินท่อร้อยสาย LAN CAT6 จากจุด Modem ใต้แอร์ AIR-2 ไปโถงรับแขก (LAN1) & ห้องนอนใหญ่ (LAN2) เผื่อต่อ Mesh Wi-Fi 6'
+      desc: 'เดินท่อร้อยสาย LAN CAT6 จากจุด Modem ผนังใต้ห้องทำงาน ไปโถงรับแขก (LAN1) & ห้องนอนใหญ่ (LAN2) เผื่อต่อ Mesh Wi-Fi 6'
     });
   };
 
