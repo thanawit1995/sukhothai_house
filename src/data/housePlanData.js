@@ -11,10 +11,10 @@ export const MODEL_SPECS = {
 // Core Hub Location in Home Office (South Wall: Tapo H500 + ISP Modem + UPS)
 export const HUB_CORE_POS = { x: 4.05, y: 6.95 };
 
-// ISP Main Modem/Router (South Wall in Home Office) + 1x Mesh Wi-Fi 6 Satellite Node (Master Bedroom TV Wall H=1.20m)
+// ISP Main Modem/Router (South Wall in Home Office) + 1x Mesh Wi-Fi 6 Satellite Node (Master Bedroom TV Wall H=0.50m)
 export const RECOMMENDED_MESH = [
   { id: 'R1', name: 'ISP Modem/Router หลัก (ผนังใต้ห้องทำงาน)', short: 'Modem หลัก', x: 4.05, y: 6.80, role: 'main', color: '#4F46E5' },
-  { id: 'M1', name: 'Mesh 1 ตัวลูก (ห้องนอนใหญ่ H=1.20ม.)', short: 'Mesh ห้องนอน', x: 12.88, y: 8.05, role: 'satellite', color: '#7C3AED' }
+  { id: 'M1', name: 'Mesh 1 ตัวลูก (ห้องนอนใหญ่ H=0.50ม.)', short: 'Mesh ห้องนอน', x: 12.88, y: 8.05, role: 'satellite', color: '#7C3AED' }
 ];
 
 // Recommended Tapo Wi-Fi Cameras (5 Devices = 6 Streams, C3-4 uses Dual-Lens C545D)
@@ -256,7 +256,7 @@ export const NEW_PLAN_ROOMS = [
     highlights: [
       'ตู้เสื้อผ้าใหญ่บิวท์อิน 0.65 × 2.00 ม. + ตู้เสื้อผ้าเล็กยาว 1.00 ม. ขนานผนังห้องน้ำ 1 • ย้ายโต๊ะเครื่องแป้งไปโถงหน้าห้องน้ำ 1',
       'ย้ายหน้าต่าง W5-5 มาไว้ข้างเตียงฝั่งขวาพ้นตู้เสื้อผ้าและโต๊ะเครื่องแป้ง (สมมาตรกับ W5-4)',
-      'ผนังทีวีทิศเหนือ (H=1.20 ม.) ติดเต้ารับสาย LAN CAT6 วางตัวลูก Mesh Wi-Fi 6 เต็มสปีด',
+      'ผนังทีวีทิศเหนือ (H=0.50 ม.) ติดเต้ารับสาย LAN CAT6 วางตัวลูก Mesh Wi-Fi 6 เต็มสปีด',
       'ย้ายแอร์ AIR-4 มาผนังฝั่งประตูห้อง เป่าลมเข้าข้างเตียง ไม่เป่าศีรษะ',
       'เปิดหน้าต่างรับวิวสวน 10 เมตรทางทิศตะวันออก แดดเช้าอบอุ่น บ่ายร่มเย็น'
     ]
@@ -280,7 +280,7 @@ export const CCTV_EQUIPMENT_LIST = [
   { item: 'TP-Link Tapo C545D (Dual-Lens 2K 3MP+3MP)', qty: '1 ตัว', color: 'text-purple-700 dark:text-purple-400', role: 'C3-4 มุมห้องน้ำ 1 (สูง 2.7–3.0 ม.) เลนส์บน Wide 165° คุมหลังบ้าน+สวนล่าง + เลนส์ล่าง PTZ คุมสวนเหนือ (นับ 2 ช่องใน H500)' },
   { item: 'TP-Link Tapo C320WS (2K 4MP มุมคงที่)', qty: '3 ตัว', color: 'text-teal-700 dark:text-teal-400', role: 'C1 โรงรถ+ประตูรั้ว (24/7, สูง 2.6–2.75 ม.), C2 เฉลียง+หน้าบ้าน (24/7, สูง 2.6–2.7 ม.), C5 ข้างบ้านตะวันตก (Motion, สูง 2.6–2.8 ม.)' },
   { item: 'TP-Link Tapo C230 (3K 5MP ในบ้าน 360°)', qty: '1 ตัว', color: 'text-amber-700 dark:text-amber-400', role: 'C6 มุมขวาบนประตูหน้าบ้าน สูง 2.8–3.0 ม. ติดขอบฝ้านอกกลับหัว มองทะลุห้องทำงานและครัว (Motion)' },
-  { item: 'ISP Wi-Fi 6 Router + Mesh Wi-Fi 6 (1 ตัว)', qty: '1 ชุด', color: 'text-indigo-700 dark:text-indigo-400', role: 'Router หลักในห้องทำงาน + ตัวลูก Mesh 1 ตัวในห้องนอนใหญ่ (เสียบสาย LAN ผนัง H=1.20 ม.)' },
+  { item: 'ISP Wi-Fi 6 Router + Mesh Wi-Fi 6 (1 ตัว)', qty: '1 ชุด', color: 'text-indigo-700 dark:text-indigo-400', role: 'Router หลักในห้องทำงาน + ตัวลูก Mesh 1 ตัวในห้องนอนใหญ่ (เสียบสาย LAN ผนัง H=0.50 ม.)' },
   { item: 'Tapo H500 + Samsung 870 EVO 2TB 2.5" SATA', qty: '1 ชุด', color: 'text-stone-800 dark:text-stone-200', role: 'วางในห้องทำงาน ต่อสาย LAN สั้นเข้า Router หลัก เก็บวิดีโอย้อนหลังครบ ~30 วัน' },
   { item: 'CyberPower BU800E UPS (800VA/480W)', qty: '1 เครื่อง', color: 'text-stone-800 dark:text-stone-200', role: 'วางในห้องทำงาน สำรองไฟให้ ISP Router + Tapo H500 ตอนไฟดับ' },
   { item: 'กล่องกันน้ำ (Weatherproof Box) 4×4"', qty: '4 ใบ', color: 'text-amber-800 dark:text-amber-300', role: 'ติดใต้ฝ้าชายคา/โรงรถ/เฉลียงทั้ง 4 จุดนอกบ้าน (C1, C2, C3-4, C5) ซ่อนอะแดปเตอร์ไฟเลี้ยงกล้องเรียบร้อย' }

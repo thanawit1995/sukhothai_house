@@ -668,7 +668,7 @@ export default function CctvInternetTab({ isWide = false }) {
                           { x: 2.35, y: 4.55, label: '0.50ม UPS' },
                           { x: 3.45, y: 5.55, label: '1.10ม โต๊ะ' },
                           { x: 9.75, y: 6.25, label: '1.20+0.50ม' },
-                          { x: 13.15, y: 7.95, label: '1.20ม+LAN' }
+                          { x: 13.15, y: 7.95, label: '0.50ม+LAN' }
                         ].map((pt, i) => (
                           <g key={`ro-${i}`} transform={`translate(${pt.x}, ${pt.y})`}>
                             <rect
@@ -1485,8 +1485,8 @@ export default function CctvInternetTab({ isWide = false }) {
                 <div className="font-bold text-amber-900 dark:text-amber-300">⚡ งานท่อ & ปลั๊กที่ต้องแจ้งช่างไฟบ้าน</div>
                 <ul className="text-[11px] text-amber-800 dark:text-amber-200 list-disc list-inside space-y-0.5">
                   <li>ท่อ uPVC เปล่า 1&quot; ร้อยสาย Fiber จากหน้าบ้านเข้าห้องทำงาน</li>
-                  <li>สาย LAN CAT6 เส้นที่ 1: ห้องทำงาน ➔ ผนังทีวีห้องนอนใหญ่ (H=1.20 ม.)</li>
-                  <li>สาย LAN CAT6 เส้นที่ 2: ห้องทำงาน ➔ ผนังทีวีห้องนั่งเล่น (H=1.20 ม.)</li>
+                  <li>สาย LAN CAT6 เส้นที่ 1: ห้องทำงาน ➔ ผนังทีวีห้องนอนใหญ่ (H=0.50 ม.)</li>
+                  <li>สาย LAN CAT6 เส้นที่ 2: ห้องทำงาน ➔ ผนังทีวีห้องนั่งเล่น (H=0.50 ม.)</li>
                   <li>ปลั๊กกันน้ำ 220V (WP) + กล่องเก็บอะแดปเตอร์ใต้ฝ้าชายคา 5 จุด + ฝ้าโถง 1 จุด</li>
                 </ul>
               </div>
@@ -1535,10 +1535,10 @@ export default function CctvInternetTab({ isWide = false }) {
                   <strong>ท่อเปล่าสายไฟเบอร์เข้าบ้าน (1 เส้น):</strong> ท่อ uPVC 1 นิ้ว จากชายคาหน้าบ้านฝั่งตะวันตก มารอที่มุมวาง Router ในห้องทำงาน
                 </li>
                 <li>
-                  <strong>สาย LAN เส้นที่ 1 (จำเป็น):</strong> ต้นทางผนังห้องทำงาน ➔ ปลายทางผนังทีวีห้องนอนใหญ่ (<strong>H=1.20 ม.</strong>) เสียบ Mesh Wi-Fi 6 + Smart TV
+                  <strong>สาย LAN เส้นที่ 1 (จำเป็น):</strong> ต้นทางผนังห้องทำงาน ➔ ปลายทางผนังทีวีห้องนอนใหญ่ (<strong>H=0.50 ม.</strong>) เสียบ Mesh Wi-Fi 6 + Smart TV
                 </li>
                 <li>
-                  <strong>สาย LAN เส้นที่ 2 (แนะนำ):</strong> ต้นทางผนังห้องทำงาน ➔ ปลายทางผนังทีวีห้องนั่งเล่นฝั่งติดโรงรถ (<strong>H=1.20 ม.</strong>)
+                  <strong>สาย LAN เส้นที่ 2 (แนะนำ):</strong> ต้นทางผนังห้องทำงาน ➔ ปลายทางผนังทีวีห้องนั่งเล่นฝั่งติดโรงรถ (<strong>H=0.50 ม.</strong>)
                 </li>
               </ul>
             </div>
@@ -1555,7 +1555,7 @@ export default function CctvInternetTab({ isWide = false }) {
                   <strong>ฝ้าเพดานโถงกลาง (1 จุด — C6):</strong> ปลั๊กไฟ 220V สำหรับกล้องในบ้าน Tapo C230
                 </li>
                 <li>
-                  <strong>ห้องทำงาน & ห้องนอนใหญ่:</strong> ปลั๊กคู่ H=0.50 ม. (เสียบ UPS/Router/H500) และปลั๊กคู่ผนังทีวีห้องนอนใหญ่ H=1.20 ม. คู่กับเต้ารับ LAN
+                  <strong>ห้องทำงาน & ห้องนอนใหญ่:</strong> ปลั๊กคู่ H=0.50 ม. (เสียบ UPS/Router/H500) และปลั๊กคู่ผนังทีวีห้องนอนใหญ่ H=1.20 ม. คู่กับเต้ารับ LAN (H=0.50 ม.)
                 </li>
               </ul>
             </div>
