@@ -1,4 +1,4 @@
-import React, { useState, useRef, lazy, Suspense } from 'react';
+import React, { useState, useRef, useCallback, lazy, Suspense } from 'react';
 import { ZoomIn, FileText, FileDown, Zap, Video, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 import { exportContractorSpecPdf } from '../utils/exportContractorPdf';
 import {
@@ -13,6 +13,9 @@ const House3DScene = lazy(() => import('../components/House3DScene'));
 const ElectricalSystemTab = lazy(() => import('../components/ElectricalSystemTab'));
 const CctvInternetTab = lazy(() => import('../components/CctvInternetTab'));
 import { NEW_PLAN_ROOMS } from '../data/housePlanData';
+
+const EMPTY_CAMERAS = [];
+const EMPTY_MESH_NODES = [];
 
 const VALID_SUB_TABS = ['floorplan', 'model3d', 'blueprints', 'systems'];
 
@@ -192,6 +195,7 @@ export default function HouseBlueprintPage({
   onAddNote,
   currentUser,
   isWide = false,
+  isActiveTab = true,
   externalSubTab = null,
   onExternalSubTabChange = null
 }) {
@@ -225,6 +229,7 @@ export default function HouseBlueprintPage({
   const [viewingImage, setViewingImage] = useState(null);
 
   const tabRefs = useRef({});
+  const handleCloseBottomSheet = useCallback(() => setActiveItem(null), []);
 
   const handleSubTabKeyDown = (e, idx) => {
     let nextIdx = null;
@@ -445,8 +450,9 @@ export default function HouseBlueprintPage({
               }
             >
               <House3DScene
-                cameras={[]}
-                meshNodes={[]}
+                cameras={EMPTY_CAMERAS}
+                meshNodes={EMPTY_MESH_NODES}
+                isActive={isActiveTab && subTab === 'model3d'}
                 showFOV={false}
                 showMesh={false}
                 showConduits={false}
@@ -503,7 +509,10 @@ export default function HouseBlueprintPage({
             {systemSubMode === 'electrical' ? (
               <ElectricalSystemTab />
             ) : (
-              <CctvInternetTab isWide={isWide} />
+              <CctvInternetTab
+                isWide={isWide}
+                isActive={isActiveTab && subTab === 'systems' && systemSubMode === 'cctv'}
+              />
             )}
           </Suspense>
         </div>
@@ -591,7 +600,7 @@ export default function HouseBlueprintPage({
       {/* Shared Bottom Sheet Drawer */}
       <BottomSheet
         isOpen={!!activeItem}
-        onClose={() => setActiveItem(null)}
+        onClose={handleCloseBottomSheet}
         title={activeItem?.title}
         subtitle={activeItem?.subtitle || activeItem?.dimensions}
         badge={activeItem?.badge}

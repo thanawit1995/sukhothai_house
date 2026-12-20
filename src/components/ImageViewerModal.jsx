@@ -123,9 +123,12 @@ function isHitItem(pt, item) {
   return false;
 }
 
-export default function ImageViewerModal({ isOpen, src, alt = 'รูปภาพ', onClose, onSave }) {
-  if (!isOpen || !src || typeof document === 'undefined') return null;
+export default function ImageViewerModal(props) {
+  if (!props.isOpen || !props.src || typeof document === 'undefined') return null;
+  return <ImageViewerModalContent {...props} />;
+}
 
+function ImageViewerModalContent({ isOpen, src, alt = 'รูปภาพ', onClose, onSave }) {
   // Active working image src (changes if cropped)
   const [currentSrc, setCurrentSrc] = useState(src);
 

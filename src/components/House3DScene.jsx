@@ -17,6 +17,7 @@ export default function House3DScene({
   people = [],
   selectedCamId = null,
   povMode = false,
+  isActive = true,
   showRoof = true,
   showFOV = true,
   showMesh = true,
@@ -40,6 +41,10 @@ export default function House3DScene({
   const skyRef = useRef(null);
   const texturesRef = useRef(null);
   const rafRef = useRef(null);
+  const lastActivityRef = useRef(0);
+  const requestRenderRef = useRef(() => {});
+  const isActiveRef = useRef(isActive);
+  const contextLostRef = useRef(false);
   const usedNativeFsRef = useRef(false);
   const isFullscreenRef = useRef(false);
   const prevLandscapeRef = useRef(
@@ -52,11 +57,24 @@ export default function House3DScene({
   const [mood, setMood] = useState('day'); // 'day' | 'golden'
   const [dragMode, setDragMode] = useState('orbit'); // 'orbit' | 'pan'
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [contextLost, setContextLost] = useState(false);
+  const [sceneKey, setSceneKey] = useState(0);
 
   const povRef = useRef(povMode);
   useEffect(() => {
     povRef.current = povMode;
+    requestRenderRef.current();
   }, [povMode]);
+
+  useEffect(() => {
+    isActiveRef.current = isActive;
+    if (isActive) {
+      requestRenderRef.current();
+    } else if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+  }, [isActive]);
 
   const fitCameraToViewport = useCallback((cw, ch) => {
     const cam3D = camera3DRef.current;
@@ -95,7 +113,7 @@ export default function House3DScene({
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(w, h);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
@@ -201,12 +219,82 @@ export default function House3DScene({
     fitCameraToViewport(w, h);
     prevLandscapeRef.current = w > h;
 
+    const renderLoop = () => {
+      if (!isActiveRef.current || document.hidden || contextLostRef.current) {
+        rafRef.current = null;
+        return;
+      }
+      if (!povRef.current && controlsRef.current) {
+        controlsRef.current.update();
+      }
+      if (rendererRef.current && sceneRef.current && camera3DRef.current) {
+        rendererRef.current.render(sceneRef.current, camera3DRef.current);
+      }
+      if (performance.now() - lastActivityRef.current < 1500) {
+        rafRef.current = requestAnimationFrame(renderLoop);
+      } else {
+        rafRef.current = null;
+      }
+    };
+
+    const requestRender = () => {
+      lastActivityRef.current = performance.now();
+      if (rafRef.current === null && isActiveRef.current && !document.hidden && !contextLostRef.current) {
+        rafRef.current = requestAnimationFrame(renderLoop);
+      }
+    };
+    requestRenderRef.current = requestRender;
+
+    const onControlsStart = () => {
+      requestRender();
+    };
+
     const onControlsChange = () => {
       controls.target.x = THREE.MathUtils.clamp(controls.target.x, -6, 32);
       controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0, 8);
       controls.target.z = THREE.MathUtils.clamp(controls.target.z, -10, 24);
+      requestRender();
     };
+    controls.addEventListener('start', onControlsStart);
     controls.addEventListener('change', onControlsChange);
+
+    const onDomInteract = () => {
+      requestRender();
+    };
+    dom.addEventListener('pointerdown', onDomInteract, { passive: true });
+    dom.addEventListener('wheel', onDomInteract, { passive: true });
+    dom.addEventListener('touchstart', onDomInteract, { passive: true });
+
+    const onContextLost = (e) => {
+      e.preventDefault();
+      contextLostRef.current = true;
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      setContextLost(true);
+    };
+
+    const onContextRestored = () => {
+      contextLostRef.current = false;
+      setContextLost(false);
+      requestRender();
+    };
+
+    dom.addEventListener('webglcontextlost', onContextLost);
+    dom.addEventListener('webglcontextrestored', onContextRestored);
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafRef.current !== null) {
+          cancelAnimationFrame(rafRef.current);
+          rafRef.current = null;
+        }
+      } else if (isActiveRef.current) {
+        requestRender();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     const resizeObserver = new ResizeObserver(() => {
       if (!container || !rendererRef.current || !camera3DRef.current) return;
@@ -221,24 +309,31 @@ export default function House3DScene({
           fitCameraToViewport(cw, ch);
         }
         prevLandscapeRef.current = isLandscapeNow;
+        requestRender();
       }
     });
     resizeObserver.observe(container);
 
-    const renderLoop = () => {
-      rafRef.current = requestAnimationFrame(renderLoop);
-      if (!povRef.current && controlsRef.current) {
-        controlsRef.current.update();
-      }
-      if (rendererRef.current && sceneRef.current && camera3DRef.current) {
-        rendererRef.current.render(sceneRef.current, camera3DRef.current);
-      }
-    };
-    renderLoop();
+    // Render initial frame immediately (even before first interaction)
+    contextLostRef.current = false;
+    setContextLost(false);
+    renderer.render(scene, cam3D);
+    requestRender();
 
     return () => {
-      cancelAnimationFrame(rafRef.current);
+      requestRenderRef.current = () => {};
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
       resizeObserver.disconnect();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      dom.removeEventListener('pointerdown', onDomInteract);
+      dom.removeEventListener('wheel', onDomInteract);
+      dom.removeEventListener('touchstart', onDomInteract);
+      dom.removeEventListener('webglcontextlost', onContextLost);
+      dom.removeEventListener('webglcontextrestored', onContextRestored);
+      controls.removeEventListener('start', onControlsStart);
       controls.removeEventListener('change', onControlsChange);
       controls.dispose();
       controlsRef.current = null;
@@ -250,7 +345,7 @@ export default function House3DScene({
       renderer.dispose();
       sceneRef.current = null;
     };
-  }, [fitCameraToViewport]);
+  }, [fitCameraToViewport, sceneKey]);
 
   // Sync Day / Golden Hour Lighting Mood
   useEffect(() => {
@@ -297,6 +392,7 @@ export default function House3DScene({
     emissiveLightsRef.current.forEach((m) => {
       m.emissiveIntensity = isGolden ? 2.1 : 0.85;
     });
+    requestRenderRef.current();
   }, [mood]);
 
   // Sync native Fullscreen API exit back to <dialog>
@@ -500,6 +596,7 @@ export default function House3DScene({
       cam3D.updateProjectionMatrix();
       controlsRef.current.update();
     }
+    requestRenderRef.current();
   }, [
     cameras,
     meshNodes,
@@ -525,6 +622,7 @@ export default function House3DScene({
     offset.setLength(nextDist);
     cam3D.position.copy(controls.target).add(offset);
     controls.update();
+    requestRenderRef.current();
   };
 
   const handleResetOrbit = () => {
@@ -532,6 +630,7 @@ export default function House3DScene({
     if (!container) return;
     setDragMode('orbit');
     fitCameraToViewport(container.clientWidth || 640, container.clientHeight || 420);
+    requestRenderRef.current();
   };
 
   const syncSizeAndFit = useCallback(() => {
@@ -545,6 +644,7 @@ export default function House3DScene({
           rendererRef.current.setSize(cw, ch);
           prevLandscapeRef.current = cw > ch;
           fitCameraToViewport(cw, ch);
+          requestRenderRef.current();
         }
       });
     });
@@ -610,6 +710,25 @@ export default function House3DScene({
             dragMode === 'pan' ? 'cursor-move' : 'cursor-grab active:cursor-grabbing'
           }`}
         />
+
+        {contextLost && (
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-stone-900/75 backdrop-blur-xs text-white rounded-2xl p-4 text-center">
+            <p className="text-xs font-bold">
+              การแสดงผลโมเดล 3D หยุดชั่วคราว (หน่วยความจำกราฟิกถูกรีเซ็ต)
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                contextLostRef.current = false;
+                setContextLost(false);
+                setSceneKey((k) => k + 1);
+              }}
+              className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 text-xs font-bold shadow-md cursor-pointer"
+            >
+              โหลดโมเดล 3D ใหม่
+            </button>
+          </div>
+        )}
 
         {/* Top Fullscreen Bar / Inline Fullscreen Trigger */}
         {isFullscreen ? (

@@ -35,7 +35,7 @@ import {
 const STORAGE_CAM_KEY = 'home_cctv_cameras_v3';
 const STORAGE_MESH_KEY = 'home_cctv_mesh_v1';
 
-export default function CctvInternetTab({ isWide = false }) {
+export default function CctvInternetTab({ isWide = false, isActive = true }) {
   const [cameras, setCameras] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_CAM_KEY);
@@ -94,33 +94,71 @@ export default function CctvInternetTab({ isWide = false }) {
 
   const svgRef = useRef(null);
   const dragRef = useRef(null); // { type: 'cam' | 'angle' | 'mesh' | 'person', id: string }
+  const camPersistKeyRef = useRef('');
 
-  // Persist camera & mesh layout edits
+  // Persist camera & mesh layout edits (debounced; ignores transient panSweep angle ticks)
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_CAM_KEY, JSON.stringify(cameras));
-    } catch {
-      // ignore storage quota errors
-    }
+    const signature = JSON.stringify(
+      cameras.map((c) => {
+        const spec = MODEL_SPECS[c.model];
+        const isSweeping = Boolean(c.panSweep && spec?.canPan);
+        if (!isSweeping) return c;
+        if (c.model === 'C545D') {
+          return { ...c, ptzAngle: c.basePtzAngle ?? 320 };
+        }
+        return { ...c, angle: c.baseAngle ?? c.angle };
+      })
+    );
+    if (signature === camPersistKeyRef.current) return undefined;
+    camPersistKeyRef.current = signature;
+
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(STORAGE_CAM_KEY, signature);
+      } catch {
+        // ignore storage quota errors
+      }
+    }, 400);
+    return () => clearTimeout(timer);
   }, [cameras]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_MESH_KEY, JSON.stringify(meshNodes));
-    } catch {
-      // ignore storage quota errors
-    }
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(STORAGE_MESH_KEY, JSON.stringify(meshNodes));
+      } catch {
+        // ignore storage quota errors
+      }
+    }, 400);
+    return () => clearTimeout(timer);
   }, [meshNodes]);
 
-  // Animation loop for patrol people & pan-sweep cameras
+  // Animation loop for patrol people & pan-sweep cameras (throttled ~15 FPS, paused when hidden/inactive)
   useEffect(() => {
-    if (!simActive) return;
-    let rafId;
+    if (!simActive || !isActive) return undefined;
+    let rafId = null;
     let lastTime = performance.now();
+    let lastTick = performance.now();
+
+    const stopLoop = () => {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    };
 
     const step = (now) => {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      if (document.hidden) {
+        rafId = null;
+        return;
+      }
+      if (now - lastTick < 66) {
+        rafId = requestAnimationFrame(step);
+        return;
+      }
+      const dt = Math.min(0.1, (now - lastTime) / 1000);
       lastTime = now;
+      lastTick = now;
 
       setPeople((prev) =>
         prev.map((p) => {
@@ -163,9 +201,26 @@ export default function CctvInternetTab({ isWide = false }) {
       rafId = requestAnimationFrame(step);
     };
 
-    rafId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(rafId);
-  }, [simActive]);
+    const startLoop = () => {
+      if (rafId === null && !document.hidden) {
+        lastTime = performance.now();
+        lastTick = performance.now();
+        rafId = requestAnimationFrame(step);
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) stopLoop();
+      else startLoop();
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    startLoop();
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      stopLoop();
+    };
+  }, [simActive, isActive]);
 
   const clientToSvg = (evt) => {
     const svg = svgRef.current;
@@ -1040,6 +1095,7 @@ export default function CctvInternetTab({ isWide = false }) {
                       people={people}
                       selectedCamId={selectedCam?.id}
                       povMode={povMode}
+                      isActive={isActive && (canvasMode === '3d' || canvasMode === 'split')}
                       showRoof={layers.roof3d}
                       showFOV={layers.fov}
                       showMesh={layers.mesh}

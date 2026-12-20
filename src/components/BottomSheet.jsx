@@ -24,27 +24,35 @@ export default function BottomSheet({
   const [isSaving, setIsSaving] = useState(false);
   const [noteError, setNoteError] = useState('');
   const fileInputRef = useRef(null);
+  const onCloseRef = useRef(onClose);
   const isJob = currentUser === 'JOB';
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   // Handle escape key & reset draft when closed
   useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'hidden';
-    } else {
+    if (!isOpen) {
       setNewNoteText('');
       setNoteImagePreview(null);
       setIsProcessingImage(false);
       setNoteError('');
+      return undefined;
     }
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onCloseRef.current?.();
+    };
+    const prevOverflow = document.body.style.overflow;
+    window.addEventListener('keydown', handleKeyDown);
+    document.body.style.overflow = 'hidden';
+
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
+      document.body.style.overflow = prevOverflow;
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

@@ -96,13 +96,30 @@ export default function App() {
     let unsubscribe = null;
     let interval = null;
 
+    const updateSyncStatusIfChanged = () => {
+      if (cancelled) return;
+      const next = StorageService.getSyncStatus();
+      setSyncStatus((prev) => {
+        if (
+          prev.isConfigured === next.isConfigured &&
+          prev.isConnected === next.isConnected &&
+          prev.hasError === next.hasError &&
+          prev.lastSyncTime === next.lastSyncTime &&
+          prev.lastError === next.lastError
+        ) {
+          return prev;
+        }
+        return next;
+      });
+    };
+
     const applyLatestFromStorage = (data) => {
       if (cancelled) return;
       if (data?.notes) setNotes(data.notes);
       if (data?.stages) setStages(data.stages);
       if (data?.expenses) setExpenses(data.expenses);
       if (data?.notifications) setNotifications(data.notifications);
-      setSyncStatus(StorageService.getSyncStatus());
+      updateSyncStatusIfChanged();
     };
 
     const runCompaction = async () => {
@@ -116,6 +133,23 @@ export default function App() {
       if (!serverData || cancelled) return;
       applyLatestFromStorage(serverData);
       runCompaction();
+    };
+
+    const pullNow = () => {
+      if (cancelled || document.hidden) return;
+      StorageService.pullServerSync().then((data) => {
+        if (cancelled) return;
+        if (data) handleSyncData(data);
+        updateSyncStatusIfChanged();
+      });
+    };
+
+    const handleVisibilityChange = () => {
+      if (!document.hidden) pullNow();
+    };
+
+    const handleOnline = () => {
+      pullNow();
     };
 
     (async () => {
@@ -141,23 +175,21 @@ export default function App() {
       }
 
       setIsSyncing(false);
-      setSyncStatus(StorageService.getSyncStatus());
+      updateSyncStatusIfChanged();
 
       unsubscribe = StorageService.subscribeRealtimeSync(handleSyncData);
 
-      interval = setInterval(() => {
-        StorageService.pullServerSync().then((data) => {
-          if (cancelled) return;
-          if (data) handleSyncData(data);
-          setSyncStatus(StorageService.getSyncStatus());
-        });
-      }, 4000);
+      interval = setInterval(pullNow, 20000);
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+      window.addEventListener('online', handleOnline);
     })();
 
     return () => {
       cancelled = true;
       if (unsubscribe) unsubscribe();
       if (interval) clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('online', handleOnline);
     };
   }, []);
 
@@ -312,6 +344,11 @@ export default function App() {
     });
   };
 
+  const isHouseTabActive =
+    viewMode === 'desktop'
+      ? desktopWorkspace === 'house_full' || desktopCol3Tab === 'house'
+      : activeTab === 'house';
+
   if (!isStorageReady) {
     return (
       <div className="min-h-[100dvh] bg-slate-50/70 dark:bg-stone-950 text-stone-600 dark:text-stone-300 flex items-center justify-center font-sans text-xs font-semibold">
@@ -380,6 +417,7 @@ export default function App() {
               onAddNote={handleAddNote}
               currentUser={currentUser}
               isWide={true}
+              isActiveTab={isHouseTabActive}
               externalSubTab={houseSubTab}
               onExternalSubTabChange={setHouseSubTab}
             />
@@ -474,6 +512,7 @@ export default function App() {
                       onAddNote={handleAddNote}
                       currentUser={currentUser}
                       isWide={false}
+                      isActiveTab={isHouseTabActive}
                       externalSubTab={houseSubTab}
                       onExternalSubTabChange={setHouseSubTab}
                     />
@@ -541,6 +580,7 @@ export default function App() {
                   onAddNote={handleAddNote}
                   currentUser={currentUser}
                   isWide={false}
+                  isActiveTab={isHouseTabActive}
                   externalSubTab={houseSubTab}
                   onExternalSubTabChange={setHouseSubTab}
                 />

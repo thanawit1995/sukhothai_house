@@ -234,6 +234,19 @@ let initPromise = null;
 let lastLocalMutationAt = 0;
 let inFlightPushCount = 0;
 let isCompacting = false;
+let lastSyncedUpdatedAt = null;
+let lastSyncedTimestamp = 0;
+let isPulling = false;
+const uncompactableImages = new Set();
+
+function isLocalSyncHost() {
+  if (typeof window === 'undefined') return false;
+  if (import.meta.env.DEV) return true;
+  const host = window.location.hostname || '';
+  if (host === 'localhost' || host === '127.0.0.1' || host === '::1') return true;
+  if (/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return true;
+  return false;
+}
 
 function isQuotaExceededError(err) {
   if (!err) return false;
@@ -344,10 +357,13 @@ async function applySyncedDataToStorage(serverData) {
   await Promise.allSettled(tasks);
 }
 
-function shouldAcceptServerData(serverData) {
+function shouldAcceptServerData(serverData, { force = false } = {}) {
   if (!serverData) return false;
   if (inFlightPushCount > 0) return false;
   if (typeof serverData.timestamp === 'number' && serverData.timestamp < lastLocalMutationAt) {
+    return false;
+  }
+  if (!force && typeof serverData.timestamp === 'number' && serverData.timestamp <= lastSyncedTimestamp) {
     return false;
   }
   return true;
@@ -431,7 +447,8 @@ export const StorageService = {
             att?.type === 'image' &&
             typeof att.url === 'string' &&
             att.url.startsWith('data:image/') &&
-            att.url.length > NOTE_IMAGE_COMPACT_THRESHOLD
+            att.url.length > NOTE_IMAGE_COMPACT_THRESHOLD &&
+            !uncompactableImages.has(att.url)
           ) {
             noteImages.set(att.url, null);
           }
@@ -443,7 +460,8 @@ export const StorageService = {
         if (
           typeof s?.photo === 'string' &&
           s.photo.startsWith('data:image/') &&
-          s.photo.length > NOTE_IMAGE_COMPACT_THRESHOLD
+          s.photo.length > NOTE_IMAGE_COMPACT_THRESHOLD &&
+          !uncompactableImages.has(s.photo)
         ) {
           noteImages.set(s.photo, null);
         }
@@ -453,7 +471,8 @@ export const StorageService = {
       if (
         typeof snapshotHouseImage === 'string' &&
         snapshotHouseImage.startsWith('data:image/') &&
-        snapshotHouseImage.length > NOTE_IMAGE_COMPACT_THRESHOLD
+        snapshotHouseImage.length > NOTE_IMAGE_COMPACT_THRESHOLD &&
+        !uncompactableImages.has(snapshotHouseImage)
       ) {
         noteImages.set(snapshotHouseImage, null);
       }
@@ -463,7 +482,8 @@ export const StorageService = {
         if (
           typeof exp?.slipImage === 'string' &&
           exp.slipImage.startsWith('data:image/') &&
-          exp.slipImage.length > SLIP_IMAGE_COMPACT_THRESHOLD
+          exp.slipImage.length > SLIP_IMAGE_COMPACT_THRESHOLD &&
+          !uncompactableImages.has(exp.slipImage)
         ) {
           slipImages.set(exp.slipImage, null);
         }
@@ -484,6 +504,7 @@ export const StorageService = {
           noteImages.set(original, compressed);
           savedBytes += original.length - compressed.length;
         } else {
+          uncompactableImages.add(original);
           noteImages.delete(original);
         }
       }
@@ -497,6 +518,7 @@ export const StorageService = {
           slipImages.set(original, compressed);
           savedBytes += original.length - compressed.length;
         } else {
+          uncompactableImages.add(original);
           slipImages.delete(original);
         }
       }
@@ -959,7 +981,7 @@ export const StorageService = {
 
     try {
       // 1. Test reading from home_app_sync table
-      const { data, error: readError } = await supabase
+      const { error: readError } = await supabase
         .from('home_app_sync')
         .select('id, updated_at')
         .eq('id', 'rattanakorn_phase10')
@@ -1086,12 +1108,13 @@ export const StorageService = {
       // 1. Supabase Cloud Sync (24/7 across the globe)
       if (supabase) {
         try {
+          const updatedAtIso = new Date().toISOString();
           const { error } = await supabase
             .from('home_app_sync')
             .upsert({
               id: 'rattanakorn_phase10',
               data: payload,
-              updated_at: new Date().toISOString()
+              updated_at: updatedAtIso
             });
 
           if (error) {
@@ -1100,7 +1123,9 @@ export const StorageService = {
             StorageService.setLastSyncError(cloudError);
           } else {
             cloudSuccess = true;
-            StorageService.setLastSyncTime(new Date().toISOString());
+            lastSyncedUpdatedAt = updatedAtIso;
+            lastSyncedTimestamp = Math.max(lastSyncedTimestamp, payload.timestamp);
+            StorageService.setLastSyncTime(updatedAtIso);
             StorageService.setLastSyncError(null);
           }
         } catch (err) {
@@ -1110,15 +1135,17 @@ export const StorageService = {
         }
       }
 
-      // 2. Local network fallback
-      try {
-        await fetch('/api/sync', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-      } catch {
-        // Offline fallback: IndexedDB / localStorage is already saved!
+      // 2. Local network fallback (only when running locally or without Supabase)
+      if (!supabase || isLocalSyncHost()) {
+        try {
+          await fetch('/api/sync', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+        } catch {
+          // Offline fallback: IndexedDB / localStorage is already saved!
+        }
       }
     } finally {
       inFlightPushCount = Math.max(0, inFlightPushCount - 1);
@@ -1131,52 +1158,87 @@ export const StorageService = {
     };
   },
 
-  pullServerSync: async () => {
-    // 1. Try Supabase Cloud Sync first
-    if (supabase) {
-      try {
-        const { data, error } = await supabase
-          .from('home_app_sync')
-          .select('data, updated_at')
-          .eq('id', 'rattanakorn_phase10')
-          .maybeSingle();
+  pullServerSync: async ({ force = false } = {}) => {
+    if (isPulling) return null;
+    isPulling = true;
 
-        if (error) {
-          console.warn('Supabase pull error:', error);
-          StorageService.setLastSyncError(error.message);
-        } else if (data && data.data) {
-          const serverData = data.data;
-          if (shouldAcceptServerData(serverData)) {
-            await applySyncedDataToStorage(serverData);
-            StorageService.setLastSyncTime(new Date().toISOString());
-            StorageService.setLastSyncError(null);
-            return serverData;
-          }
-          return null;
-        } else if (!data) {
-          // Record doesn't exist yet in Supabase -> push initial local data!
-          await StorageService.triggerAutoSync();
-        }
-      } catch (err) {
-        console.warn('Supabase pull exception:', err);
-        StorageService.setLastSyncError(err.message);
-      }
-    }
-
-    // 2. Try Local Network Sync fallback
     try {
-      const res = await fetch('/api/sync');
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.timestamp && shouldAcceptServerData(data)) {
-          await applySyncedDataToStorage(data);
-          return data;
+      // 1. Try Supabase Cloud Sync first
+      if (supabase) {
+        try {
+          if (!force && lastSyncedUpdatedAt) {
+            const { data: meta, error: metaError } = await supabase
+              .from('home_app_sync')
+              .select('updated_at')
+              .eq('id', 'rattanakorn_phase10')
+              .maybeSingle();
+
+            if (metaError) {
+              console.warn('Supabase metadata check error:', metaError);
+              StorageService.setLastSyncError(metaError.message);
+              return null;
+            }
+
+            if (meta && meta.updated_at && meta.updated_at === lastSyncedUpdatedAt) {
+              StorageService.setLastSyncError(null);
+              return null;
+            }
+          }
+
+          const { data, error } = await supabase
+            .from('home_app_sync')
+            .select('data, updated_at')
+            .eq('id', 'rattanakorn_phase10')
+            .maybeSingle();
+
+          if (error) {
+            console.warn('Supabase pull error:', error);
+            StorageService.setLastSyncError(error.message);
+          } else if (data && data.data) {
+            const serverData = data.data;
+            if (shouldAcceptServerData(serverData, { force })) {
+              lastSyncedUpdatedAt = data.updated_at || lastSyncedUpdatedAt;
+              lastSyncedTimestamp = Math.max(lastSyncedTimestamp, Number(serverData.timestamp || 0));
+              await applySyncedDataToStorage(serverData);
+              StorageService.setLastSyncTime(new Date().toISOString());
+              StorageService.setLastSyncError(null);
+              return serverData;
+            }
+            if (data.updated_at) {
+              lastSyncedUpdatedAt = data.updated_at;
+            }
+            return null;
+          } else if (!data) {
+            // Record doesn't exist yet in Supabase -> push initial local data!
+            await StorageService.triggerAutoSync();
+          }
+        } catch (err) {
+          console.warn('Supabase pull exception:', err);
+          StorageService.setLastSyncError(err.message);
+        }
+        return null;
+      }
+
+      // 2. Try Local Network Sync fallback (only when Supabase is not configured or on local host)
+      if (!supabase || isLocalSyncHost()) {
+        try {
+          const res = await fetch('/api/sync');
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.timestamp && shouldAcceptServerData(data, { force })) {
+              lastSyncedTimestamp = Math.max(lastSyncedTimestamp, Number(data.timestamp || 0));
+              await applySyncedDataToStorage(data);
+              return data;
+            }
+          }
+        } catch {
+          // Offline fallback
         }
       }
-    } catch {
-      // Offline fallback
+      return null;
+    } finally {
+      isPulling = false;
     }
-    return null;
   },
 
   // Realtime WebSocket Subscription (Instant cloud push)
@@ -1197,6 +1259,8 @@ export const StorageService = {
             if (payload?.new?.data) {
               const serverData = payload.new.data;
               if (!shouldAcceptServerData(serverData)) return;
+              lastSyncedUpdatedAt = payload.new.updated_at || lastSyncedUpdatedAt;
+              lastSyncedTimestamp = Math.max(lastSyncedTimestamp, Number(serverData.timestamp || 0));
               applySyncedDataToStorage(serverData).then(() => {
                 StorageService.setLastSyncTime(new Date().toISOString());
                 StorageService.setLastSyncError(null);
