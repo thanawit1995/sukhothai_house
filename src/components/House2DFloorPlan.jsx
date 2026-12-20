@@ -999,8 +999,8 @@ export default function House2DFloorPlan({
                   <line x1="385" y1="670" x2="400" y2="670" />
 
                   {/* Living North Wall (Y=130) */}
-                  <line x1="400" y1="130" x2="520" y2="130" />
-                  <line x1="680" y1="130" x2="800" y2="130" />
+                  <line x1="400" y1="130" x2="510" y2="130" />
+                  <line x1="690" y1="130" x2="800" y2="130" />
 
                   {/* Kitchen North Partition (moved 1.00m North to Y=720) */}
                   <line x1="400" y1="720" x2="610" y2="720" />
@@ -1066,14 +1066,14 @@ export default function House2DFloorPlan({
                     <line x1="405" y1="520" x2="405" y2="670" stroke="#A8A29E" strokeWidth="2" strokeDasharray="10 8" />
                   </g>
 
-                  {/* D1: Main Double Solid Wood Door */}
+                  {/* D1: Main Double Teak Wood Door (1.80 x 2.20 m, 0.90 m per leaf) */}
                   <g data-kind="door" data-id="D1" className="fp2d-svg-hit">
-                    <rect x="520" y="120" width="160" height="90" fill="transparent" />
-                    <line x1="520" y1="130" x2="520" y2="210" stroke="#B45309" strokeWidth="6" />
-                    <line x1="680" y1="130" x2="680" y2="210" stroke="#B45309" strokeWidth="6" />
-                    <path d="M 520 210 A 80 80 0 0 0 600 130" fill="none" stroke="#B45309" strokeWidth="2" strokeDasharray="7 5" />
-                    <path d="M 680 210 A 80 80 0 0 1 600 130" fill="none" stroke="#B45309" strokeWidth="2" strokeDasharray="7 5" />
-                    <rect x="518" y="125" width="164" height="10" fill="none" stroke="#92400E" strokeWidth="2" />
+                    <rect x="510" y="120" width="180" height="100" fill="transparent" />
+                    <line x1="510" y1="130" x2="510" y2="220" stroke="#B45309" strokeWidth="6" />
+                    <line x1="690" y1="130" x2="690" y2="220" stroke="#B45309" strokeWidth="6" />
+                    <path d="M 510 220 A 90 90 0 0 0 600 130" fill="none" stroke="#B45309" strokeWidth="2" strokeDasharray="7 5" />
+                    <path d="M 690 220 A 90 90 0 0 1 600 130" fill="none" stroke="#B45309" strokeWidth="2" strokeDasharray="7 5" />
+                    <rect x="508" y="125" width="184" height="10" fill="none" stroke="#92400E" strokeWidth="2" />
                   </g>
 
                   {/* D-OF: Home Office 4-Panel Glass Sliding Door */}
@@ -1289,7 +1289,7 @@ export default function House2DFloorPlan({
                   {/* Door Pills */}
                   <g data-kind="door" data-id="D1" className="fp2d-svg-hit">
                     <rect x="546" y="78" width="108" height="32" rx="16" fill="#B45309" stroke="#FFFFFF" strokeWidth="2" />
-                    <text x="600" y="100" fill="#FFFFFF">D1 1.60ม.</text>
+                    <text x="600" y="100" fill="#FFFFFF">D1 1.80ม.</text>
                   </g>
                   <g data-kind="door" data-id="D-OF" className="fp2d-svg-hit">
                     <rect x="422" y="308" width="122" height="32" rx="16" fill="#0284C7" stroke="#FFFFFF" strokeWidth="2" />

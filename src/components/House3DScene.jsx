@@ -598,9 +598,9 @@ export default function House3DScene({
 
     SOLID_WALLS.forEach((wSeg) => {
       if (wSeg.y1 === 3.3 && wSeg.y2 === 3.3 && wSeg.x1 === 6.0 && wSeg.x2 === 10.0) {
-        addWallSegment(6.0, 3.3, 7.2, 3.3);
-        addWallSegment(8.8, 3.3, 10.0, 3.3);
-        addWallSegment(7.2, 3.3, 8.8, 3.3, 0.6, wallBaseY + 2.4);
+        addWallSegment(6.0, 3.3, 7.1, 3.3);
+        addWallSegment(8.9, 3.3, 10.0, 3.3);
+        addWallSegment(7.1, 3.3, 8.9, 3.3, 0.8, wallBaseY + 2.2);
         return;
       }
       if (wSeg.y1 === 12.2 && wSeg.y2 === 12.2 && wSeg.x1 === 2.0 && wSeg.x2 === 16.0) {
@@ -624,14 +624,14 @@ export default function House3DScene({
     archHall.castShadow = true;
     wallsGroup.add(archHall);
 
-    // Main Front Entrance Door (Double Oak Door)
-    addBox(wallsGroup, 8.0, wallBaseY + 2.4, 3.3, 1.66, 0.08, 0.20, 0x6b4423);
-    addBox(wallsGroup, 7.2, wallBaseY + 1.2, 3.3, 0.07, 2.4, 0.20, 0x6b4423);
-    addBox(wallsGroup, 8.8, wallBaseY + 1.2, 3.3, 0.07, 2.4, 0.20, 0x6b4423);
-    addBox(wallsGroup, 7.62, wallBaseY + 1.18, 3.3, 0.76, 2.34, 0.07, 0x9c6635, { castShadow: true });
-    addBox(wallsGroup, 8.38, wallBaseY + 1.18, 3.3, 0.76, 2.34, 0.07, 0x9c6635, { castShadow: true });
-    addBox(wallsGroup, 7.92, wallBaseY + 1.12, 3.22, 0.03, 0.75, 0.04, 0x18181b);
-    addBox(wallsGroup, 8.08, wallBaseY + 1.12, 3.22, 0.03, 0.75, 0.04, 0x18181b);
+    // Main Front Entrance Door (Double Teak Door: 1.80 x 2.20 m, 0.90 m per leaf)
+    addBox(wallsGroup, 8.0, wallBaseY + 2.22, 3.3, 1.91, 0.08, 0.20, 0x5c3415);
+    addBox(wallsGroup, 7.075, wallBaseY + 1.13, 3.3, 0.06, 2.26, 0.20, 0x5c3415);
+    addBox(wallsGroup, 8.925, wallBaseY + 1.13, 3.3, 0.06, 2.26, 0.20, 0x5c3415);
+    addBox(wallsGroup, 7.55, wallBaseY + 1.09, 3.3, 0.892, 2.18, 0.07, 0xa86428, { roughness: 0.58, castShadow: true });
+    addBox(wallsGroup, 8.45, wallBaseY + 1.09, 3.3, 0.892, 2.18, 0.07, 0xa86428, { roughness: 0.58, castShadow: true });
+    addBox(wallsGroup, 7.91, wallBaseY + 1.05, 3.22, 0.03, 0.70, 0.04, 0x18181b);
+    addBox(wallsGroup, 8.09, wallBaseY + 1.05, 3.22, 0.03, 0.70, 0.04, 0x18181b);
 
     // Back Door (ประตูหลังบ้าน ประตู 5 จากห้องครัวออกลานซักล้าง at x=9.45, z=12.2)
     const backDoorX = 9.45;

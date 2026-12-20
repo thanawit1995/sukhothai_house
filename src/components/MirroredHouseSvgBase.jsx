@@ -314,12 +314,12 @@ export default function MirroredHouseSvgBase({
           <line x1="5.95" y1="7.2" x2="5.95" y2="8.7" stroke="#A8A29E" strokeWidth="0.04" strokeDasharray="0.14 0.10" />
           <line x1="6.05" y1="7.2" x2="6.05" y2="8.7" stroke="#A8A29E" strokeWidth="0.04" strokeDasharray="0.14 0.10" />
 
-          {/* D1: Double Main Solid Wood Door (1.60m) */}
-          <rect x="7.20" y="3.22" width="1.60" height="0.16" fill="#FAF7F2" />
-          <line x1="7.20" y1="3.30" x2="7.20" y2="4.10" stroke="#B45309" strokeWidth="0.08" />
-          <line x1="8.80" y1="3.30" x2="8.80" y2="4.10" stroke="#B45309" strokeWidth="0.08" />
-          <path d="M 7.20 4.10 A 0.80 0.80 0 0 0 8.00 3.30" fill="none" stroke="#B45309" strokeWidth="0.035" strokeDasharray="0.1 0.08" />
-          <path d="M 8.80 4.10 A 0.80 0.80 0 0 1 8.00 3.30" fill="none" stroke="#B45309" strokeWidth="0.035" strokeDasharray="0.1 0.08" />
+          {/* D1: Double Teak Wood Main Door (1.80m x 2.20m, 0.90m per leaf) */}
+          <rect x="7.10" y="3.22" width="1.80" height="0.16" fill="#FAF7F2" />
+          <line x1="7.10" y1="3.30" x2="7.10" y2="4.20" stroke="#B45309" strokeWidth="0.08" />
+          <line x1="8.90" y1="3.30" x2="8.90" y2="4.20" stroke="#B45309" strokeWidth="0.08" />
+          <path d="M 7.10 4.20 A 0.90 0.90 0 0 0 8.00 3.30" fill="none" stroke="#B45309" strokeWidth="0.035" strokeDasharray="0.1 0.08" />
+          <path d="M 8.90 4.20 A 0.90 0.90 0 0 1 8.00 3.30" fill="none" stroke="#B45309" strokeWidth="0.035" strokeDasharray="0.1 0.08" />
 
           {/* D3-MB: Master Bedroom Single Door (0.90m) */}
           <line x1="10.0" y1="7.90" x2="10.90" y2="7.90" stroke="#B45309" strokeWidth="0.07" />
