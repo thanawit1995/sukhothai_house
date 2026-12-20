@@ -435,7 +435,7 @@ export default function HouseBlueprintPage({
         >
           <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-2.5 shadow-xs space-y-2">
             <div className="px-1.5 text-[11px] font-semibold text-stone-600 dark:text-stone-300">
-              1 นิ้วหมุน • 2 นิ้วซูม/เลื่อน • กดเปิด/ปิดหลังคาและผนังได้
+              1 นิ้วหมุน • 2 นิ้วซูม/เลื่อน • กดซ่อนหลังคา/ฝ้าและผนังเพื่อดูผังภายในได้
             </div>
             <Suspense
               fallback={
