@@ -927,10 +927,10 @@ export default function House3DScene({
     // South Desk Chair (facing North)
     addBox(scene, 4.25, fl + 0.42, 6.25, 0.52, 0.10, 0.50, 0x78716c);
     addBox(scene, 4.25, fl + 0.78, 6.48, 0.48, 0.68, 0.08, 0x78716c);
-    addBox(scene, 2.30, fl + 1.32, 5.25, 0.45, 2.62, 3.65, 0xc79560, { map: woodTex, castShadow: true });
+    // Bookshelf: width/depth 0.60 m, length 3.00 m, height 2.00 m (clear north side ~0.70 m)
+    addBox(scene, 2.42, fl + 1.00, 5.58, 0.60, 2.00, 3.00, 0xc79560, { map: woodTex, castShadow: true });
 
-    // Storage Room (washer moved to kitchen)
-    addBox(scene, 2.38, fl + 1.05, 10.75, 0.48, 2.08, 2.00, 0xd8cfc2, { map: woodTex, castShadow: true });
+    // Storage Room (washer & storage racks removed)
 
     // 2 Cars in Garage
     const addCar = (cx, cz, bodyCol) => {

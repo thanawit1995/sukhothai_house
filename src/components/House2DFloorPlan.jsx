@@ -875,10 +875,10 @@ export default function House2DFloorPlan({
 
                 {/* ==================== LAYER 3: REFERENCE FURNITURE (NO ELECTRICAL) ==================== */}
                 <g pointerEvents="none" visibility={showFurn ? 'visible' : 'hidden'}>
-                  {/* Home Office: Full West Bookshelf + 2 Parallel Back-to-Back Desks (Facing North-South) */}
-                  <rect x="12" y="142" width="46" height="366" fill="#D6BA94" stroke="#8C6D46" strokeWidth="2" />
-                  <text x="35" y="325" fontSize="18" fontWeight="600" fill="#5C4426" textAnchor="middle" transform="rotate(-90 35 325)">
-                    ชั้นหนังสือเต็มผนัง (3.70 ม.)
+                  {/* Home Office: West Bookshelf 0.60 x 3.00 x 2.00 m (clear ~0.70 m north) + 2 Parallel Back-to-Back Desks */}
+                  <rect x="12" y="208" width="60" height="300" fill="#D6BA94" stroke="#8C6D46" strokeWidth="2" />
+                  <text x="42" y="358" fontSize="15" fontWeight="600" fill="#5C4426" textAnchor="middle" transform="rotate(-90 42 358)">
+                    ชั้นหนังสือ 0.60×3.00×2.00 ม.
                   </text>
                   <rect x="145" y="255" width="160" height="70" rx="5" fill="#C9A87C" stroke="#7C5E3A" strokeWidth="2" />
                   <rect x="145" y="325" width="160" height="70" rx="5" fill="#C9A87C" stroke="#7C5E3A" strokeWidth="2" />
@@ -894,11 +894,7 @@ export default function House2DFloorPlan({
                   <rect x="208" y="528" width="58" height="40" rx="4" fill="#FFFFFF" stroke="#64748B" strokeWidth="2" />
                   <ellipse cx="237" cy="548" rx="16" ry="11" fill="#E0F2FE" />
 
-                  {/* Storage Room Racks (washer & plumbing moved to kitchen) */}
-                  <rect x="14" y="765" width="48" height="215" fill="#D6CFC2" stroke="#78716C" strokeWidth="2" />
-                  <text x="38" y="872" fontSize="16" fontWeight="600" fill="#44403C" textAnchor="middle" transform="rotate(-90 38 872)">
-                    ชั้นวางของ 2.15 ม.
-                  </text>
+                  {/* Storage Room (washer, plumbing & storage racks removed) */}
 
                   {/* Living Area: Sofa, Coffee Table, TV Console & Wood-Slat Wall */}
                   <rect x="468" y="238" width="88" height="225" rx="12" fill="#EAE3D5" stroke="#8C8273" strokeWidth="2" />
@@ -1883,7 +1879,7 @@ export default function House2DFloorPlan({
                       <strong>W1-A, W1-B (ผนังทีวีโถงรับแขก ↔ โรงจอดรถ):</strong> เปลี่ยนจากหน้าต่างเดิม 1.80 ม. เป็นบานเล็ก 0.50×2.05 ม. ขนาบซ้าย-ขวา เว้นผนังทึบตรงกลาง 2.30 ม. สำหรับแขวนทีวี
                     </li>
                     <li>
-                      <strong>W5-1, W5-2 (ผนังตะวันตกห้องทำงาน):</strong> ตามแบบเดิมมีบานเปิด 2 บาน — หากบิวท์อินชั้นหนังสือเต็มผนังและกันแดดบ่าย สามารถสั่งก่ออิฐปิดทึบหน้างานได้
+                      <strong>W5-1, W5-2 (ผนังตะวันตกห้องทำงาน):</strong> ตัดออกและก่ออิฐปิดทึบ 100% เพื่อกันแดดบ่ายและบิวท์อินชั้นหนังสือ 0.60×3.00×2.00 ม. (เว้นด้านทิศเหนือ ~0.70 ม.)
                     </li>
                     <li>
                       <strong>W5-5 (มุมขวาล่างห้องนอนใหญ่):</strong> เช็กแนววงกบให้พ้นระยะตู้เสื้อผ้า 2.85 ม. ขนานห้องน้ำ 1 ตอนติดตั้ง

@@ -209,8 +209,8 @@ export default function MirroredHouseSvgBase({
 
         {/* Interior Furniture (Aligned with latest 2D floor plan) */}
         <g opacity={isBlueprint ? 0.55 : 1}>
-          {/* Home Office Bookshelf (West wall) & 2 Parallel Back-to-Back Desks (Facing North-South) */}
-          <rect x="2.12" y="3.42" width="0.46" height="3.66" fill="#D5B895" stroke="#A68660" strokeWidth="0.04" />
+          {/* Home Office Bookshelf (0.60 x 3.00 x 2.00 m, West wall, clear north) & 2 Parallel Back-to-Back Desks (Facing North-South) */}
+          <rect x="2.12" y="4.08" width="0.60" height="3.00" fill="#D5B895" stroke="#A68660" strokeWidth="0.04" />
           <rect x="3.45" y="4.55" width="1.60" height="0.70" fill="#C9A87C" stroke="#8B6F4E" strokeWidth="0.04" rx="0.04" />
           <rect x="3.45" y="5.25" width="1.60" height="0.70" fill="#C9A87C" stroke="#8B6F4E" strokeWidth="0.04" rx="0.04" />
           <line x1="3.45" y1="5.25" x2="5.05" y2="5.25" stroke="#5C4426" strokeWidth="0.035" />
@@ -244,8 +244,7 @@ export default function MirroredHouseSvgBase({
             ซักผ้า
           </text>
 
-          {/* Storage Room Racks (washer moved to kitchen) */}
-          <rect x="2.14" y="9.90" width="0.48" height="1.70" fill="#D6CFC2" stroke="#9E9587" strokeWidth="0.04" />
+          {/* Storage Room (washer & storage racks removed) */}
 
           {/* Master Bed, TV Console, Wardrobe 1.00m + 2.00m (Bath 1 West Wall) & Dressing Table (Bath 1 Alcove East) */}
           <rect x="10.85" y="9.95" width="1.95" height="2.12" fill="#EAE3D5" stroke="#B5A893" strokeWidth="0.04" rx="0.08" />

@@ -7,9 +7,9 @@ import {
   ZoomIn,
   ArrowRight,
   CheckCircle2,
-  AlertCircle,
   AlertTriangle,
   FileSpreadsheet,
+  FileDown,
   Maximize2,
   Minimize2,
   ChevronDown,
@@ -22,6 +22,7 @@ import {
 import MirroredHouseSvgBase from './MirroredHouseSvgBase';
 import ImageViewerModal from './ImageViewerModal';
 import { exportSvgToJpeg } from '../utils/exportSvgToJpeg';
+import { exportContractorSpecPdf } from '../utils/exportContractorPdf';
 import {
   OFFICIAL_ELECTRICAL_META,
   NEW_HOUSE_ELECTRICAL_HEIGHTS,
@@ -422,9 +423,7 @@ export default function ElectricalSystemTab() {
               <CheckCircle2 className="w-3 h-3" /> แอร์ &amp; กล่อง J. / ปั๊ม
             </div>
             <div className="flex items-baseline gap-1.5">
-              <span className="text-[11px] font-bold text-stone-400 line-through">แอร์ 4</span>
-              <ArrowRight className="w-2.5 h-2.5 text-emerald-600" />
-              <span className="text-sm font-black text-[var(--fp-fg)]">แอร์ 3 + 2 LAN</span>
+              <span className="text-sm font-black text-[var(--fp-fg)]">แอร์ 4 + 2 LAN</span>
             </div>
             <p className="text-[10px] text-[var(--fp-muted)] truncate">
               J.1–J.4 + ปั๊ม P. + ดูดควัน H. (ไม่มี EV)
@@ -1385,6 +1384,18 @@ export default function ElectricalSystemTab() {
             </h4>
           </div>
 
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => exportContractorSpecPdf()}
+              className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer shadow-xs transition-colors"
+              title="ส่งออก PDF สรุปสเปคที่เปลี่ยนแปลงสำหรับส่งให้ช่าง"
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              <span>Export PDF สเปคส่งช่าง</span>
+            </button>
+          </div>
+
           <div
             role="tablist"
             aria-label="เลือกตารางข้อมูลระบบไฟฟ้า"
@@ -1425,13 +1436,6 @@ export default function ElectricalSystemTab() {
         {/* TABLE PANEL 1: COMPARISON TABLE (OLD vs NEW MIRRORED DESIGN) */}
         <div role="tabpanel" aria-labelledby="elec-tab-compare" hidden={activeSubView !== 'compare'}>
           <div className="space-y-2.5">
-            <div className="p-2.5 rounded-xl bg-[var(--fp-sidebar)] border border-amber-200 dark:border-amber-900/70 text-xs flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-              <div className="text-[11px] text-[var(--fp-fg)] leading-relaxed">
-                <strong>ข้อสังเกตสำคัญก่อนส่งช่างไฟฟ้า:</strong> แจ้งช่างให้ <strong>Mirror (กลับซ้าย-ขวา)</strong> ผังไฟทั้งหลังจากแบบขออนุญาตเดิม แล้วติดตั้ง<strong>ปลั๊กกราวด์คู่ทั่วไปทุกจุดสูง H=0.50 ม. จากพื้นขึ้นไป</strong> ใช้<strong>สวิตช์ทางเดียว (S) ทั้งบ้าน ไม่มีสวิตช์ 2 ทาง</strong> และปรับจุดกล้อง + Mesh Wi-Fi 6 ตามตารางด้านล่าง
-              </div>
-            </div>
-
             <div
               tabIndex={0}
               role="region"

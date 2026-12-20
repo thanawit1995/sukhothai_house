@@ -1,5 +1,6 @@
 import React, { useState, useRef, lazy, Suspense } from 'react';
-import { ZoomIn, FileText, Zap, Video } from 'lucide-react';
+import { ZoomIn, FileText, FileDown, Zap, Video } from 'lucide-react';
+import { exportContractorSpecPdf } from '../utils/exportContractorPdf';
 import BottomSheet from '../components/BottomSheet';
 import ImageViewerModal from '../components/ImageViewerModal';
 import House2DFloorPlan from '../components/House2DFloorPlan';
@@ -286,6 +287,22 @@ export default function HouseBlueprintPage({
             </button>
           );
         })}
+      </div>
+
+      {/* Quick Export Bar: Contractor Spec Changes PDF */}
+      <div className="flex items-center justify-between gap-2 px-3 py-2 bg-amber-50/80 dark:bg-stone-900 rounded-2xl border border-amber-200/80 dark:border-amber-900/60 shadow-xs">
+        <div className="text-[11px] sm:text-xs font-semibold text-stone-700 dark:text-stone-200 leading-snug">
+          เอกสารสรุปสเปคที่เปลี่ยนแปลงทั้งหมด (ประตู หน้าต่าง ผังห้อง &amp; ไฟฟ้า)
+        </div>
+        <button
+          type="button"
+          onClick={() => exportContractorSpecPdf()}
+          className="shrink-0 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer shadow-xs transition-colors"
+          title="ส่งออกไฟล์ PDF สรุปสเปคที่เปลี่ยนแปลงสำหรับส่งให้ช่าง"
+        >
+          <FileDown className="w-3.5 h-3.5" />
+          <span>Export PDF ส่งช่าง</span>
+        </button>
       </div>
 
       {/* ================= TAB 1: FLOOR PLAN (2D) ================= */}
