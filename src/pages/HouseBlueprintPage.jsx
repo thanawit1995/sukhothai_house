@@ -1,6 +1,11 @@
 import React, { useState, useRef, lazy, Suspense } from 'react';
-import { ZoomIn, FileText, FileDown, Zap, Video } from 'lucide-react';
+import { ZoomIn, FileText, FileDown, Zap, Video, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 import { exportContractorSpecPdf } from '../utils/exportContractorPdf';
+import {
+  CONTRACTOR_SUMMARY_META,
+  CONTRACTOR_SUMMARY_KPIS,
+  ZONE_CHANGE_GROUPS
+} from '../data/contractorSummaryData';
 import BottomSheet from '../components/BottomSheet';
 import ImageViewerModal from '../components/ImageViewerModal';
 import House2DFloorPlan from '../components/House2DFloorPlan';
@@ -215,6 +220,7 @@ export default function HouseBlueprintPage({
 
   const [bpCategory, setBpCategory] = useState('all');
   const [systemSubMode, setSystemSubMode] = useState('electrical'); // 'electrical' | 'cctv'
+  const [isSummaryOpen, setIsSummaryOpen] = useState(false);
   const [activeItem, setActiveItem] = useState(null);
   const [viewingImage, setViewingImage] = useState(null);
 
@@ -290,19 +296,114 @@ export default function HouseBlueprintPage({
       </div>
 
       {/* Quick Export Bar: Contractor Spec Changes PDF */}
-      <div className="flex items-center justify-between gap-2 px-3 py-2 bg-amber-50/80 dark:bg-stone-900 rounded-2xl border border-amber-200/80 dark:border-amber-900/60 shadow-xs">
-        <div className="text-[11px] sm:text-xs font-semibold text-stone-700 dark:text-stone-200 leading-snug">
-          เอกสารสรุปสเปคที่เปลี่ยนแปลงทั้งหมด (ประตู หน้าต่าง ผังห้อง &amp; ไฟฟ้า)
+      <div className="bg-amber-50/80 dark:bg-stone-900 rounded-2xl border border-amber-200/80 dark:border-amber-900/60 shadow-xs overflow-hidden">
+        <div className="flex items-center justify-between gap-2 px-3 py-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setIsSummaryOpen((prev) => !prev)}
+            className="flex items-center gap-1.5 text-left text-[11px] sm:text-xs font-bold text-stone-800 dark:text-stone-100 cursor-pointer"
+          >
+            <span>สรุปสเปคเปลี่ยนแปลงส่งช่าง (ซิงก์จาก Google Doc)</span>
+            {isSummaryOpen ? (
+              <ChevronUp className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0" />
+            )}
+          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <a
+              href={CONTRACTOR_SUMMARY_META.googleDocUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap hover:border-amber-400 transition-colors"
+            >
+              <ExternalLink className="w-3 h-3" />
+              <span>Google Doc</span>
+            </a>
+            <button
+              type="button"
+              onClick={() => exportContractorSpecPdf()}
+              className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer shadow-xs transition-colors"
+              title="ส่งออกไฟล์ PDF สรุปสเปคที่เปลี่ยนแปลงสำหรับส่งให้ช่าง"
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              <span>Export PDF</span>
+            </button>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={() => exportContractorSpecPdf()}
-          className="shrink-0 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer shadow-xs transition-colors"
-          title="ส่งออกไฟล์ PDF สรุปสเปคที่เปลี่ยนแปลงสำหรับส่งให้ช่าง"
-        >
-          <FileDown className="w-3.5 h-3.5" />
-          <span>Export PDF ส่งช่าง</span>
-        </button>
+
+        {isSummaryOpen && (
+          <div className="border-t border-amber-200/80 dark:border-stone-800 bg-white dark:bg-stone-950 p-3 space-y-3 text-xs">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+              {CONTRACTOR_SUMMARY_KPIS.map((kpi) => (
+                <div
+                  key={kpi.label}
+                  className="p-2 rounded-xl bg-stone-50 dark:bg-stone-900 border border-stone-200 dark:border-stone-800 space-y-0.5"
+                >
+                  <div className="text-[10px] font-bold text-stone-500 dark:text-stone-400">
+                    {kpi.label}
+                  </div>
+                  <div className="text-xs sm:text-sm font-black text-stone-900 dark:text-amber-300">
+                    {kpi.value}
+                  </div>
+                  <div className="text-[10px] text-stone-600 dark:text-stone-300 leading-snug">
+                    {kpi.sub}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {ZONE_CHANGE_GROUPS.map((group) => (
+              <div key={group.groupTitle} className="space-y-1.5">
+                <div className="px-2.5 py-1 rounded-lg bg-stone-900 dark:bg-stone-800 text-amber-200 font-bold text-[11px]">
+                  {group.groupTitle}
+                </div>
+                <div className="space-y-1.5">
+                  {group.zones.map((z) => (
+                    <div
+                      key={z.num}
+                      className="p-2.5 rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/60 space-y-1.5"
+                    >
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-300 font-black text-[10px]">
+                          {z.num}
+                        </span>
+                        <span className="font-bold text-stone-900 dark:text-stone-100">{z.zone}</span>
+                        <span className="text-[10px] text-stone-400">({z.ref})</span>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-[11px] leading-relaxed">
+                        <div>
+                          <div className="font-bold text-stone-700 dark:text-stone-300 mb-0.5">โครงสร้าง</div>
+                          <ul className="list-disc pl-4 space-y-0.5 text-stone-600 dark:text-stone-300">
+                            {z.structure.map((s, i) => (
+                              <li key={i}>{s}</li>
+                            ))}
+                          </ul>
+                        </div>
+                        <div>
+                          <div className="font-bold text-amber-800 dark:text-amber-300 mb-0.5">ระบบไฟ</div>
+                          <ul className="list-disc pl-4 space-y-0.5 text-stone-600 dark:text-stone-300">
+                            {z.electrical.map((e, i) => (
+                              <li key={i}>{e}</li>
+                            ))}
+                          </ul>
+                        </div>
+                        <div>
+                          <div className="font-bold text-sky-800 dark:text-sky-300 mb-0.5">ระบบน้ำ / สุขาภิบาล</div>
+                          <ul className="list-disc pl-4 space-y-0.5 text-stone-600 dark:text-stone-300">
+                            {z.plumbing.map((p, i) => (
+                              <li key={i}>{p}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* ================= TAB 1: FLOOR PLAN (2D) ================= */}
