@@ -2,8 +2,8 @@ const DB_NAME = 'our_home_db';
 const DB_VERSION = 1;
 const STORE_NAME = 'kv';
 
-const OPEN_TIMEOUT_MS = 3000;
-const OP_TIMEOUT_MS = 4000;
+const OPEN_TIMEOUT_MS = 10000;
+const OP_TIMEOUT_MS = 15000;
 
 let dbPromise = null;
 

@@ -37,6 +37,7 @@ export default function SyncModal({ isOpen, onClose, onSyncComplete }) {
   const [copiedSql, setCopiedSql] = useState(false);
   const [copiedGemini, setCopiedGemini] = useState(false);
   const [showSqlGuide, setShowSqlGuide] = useState(false);
+  const [safetyBackupInfo, setSafetyBackupInfo] = useState(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -46,6 +47,9 @@ export default function SyncModal({ isOpen, onClose, onSyncComplete }) {
       setKey(cfg.key);
       setSyncStatus(StorageService.getSyncStatus());
       setFeedback(null);
+      StorageService.getSafetyBackupInfo().then((info) => {
+        setSafetyBackupInfo(info);
+      });
     }
   }, [isOpen]);
 
@@ -122,22 +126,33 @@ END $$;`;
     }
   };
 
-  // Immediate Sync button
+  // Immediate Sync button (always pulls & merges first; never pushes stale data if pull failed)
   const handleManualSyncNow = async () => {
     setIsSyncing(true);
     setFeedback(null);
-    const serverData = await StorageService.pullServerSync();
+    const serverData = await StorageService.pullServerSync({ force: true });
+
+    if (!StorageService.canRunStartupMigrations()) {
+      setIsSyncing(false);
+      const status = StorageService.getSyncStatus();
+      setSyncStatus(status);
+      setFeedback({
+        type: 'error',
+        message: `ดึงข้อมูลจากคลาวด์ไม่สำเร็จ (ยังไม่ส่งข้อมูลในเครื่องขึ้นทับเพื่อความปลอดภัย): ${status.lastError || 'กรุณาตรวจสอบอินเทอร์เน็ต'}`
+      });
+      return;
+    }
+
     const pushRes = await StorageService.triggerAutoSync();
     setIsSyncing(false);
-
     setSyncStatus(StorageService.getSyncStatus());
 
     if (pushRes.error) {
       setFeedback({ type: 'error', message: `ซิงค์ไม่สำเร็จ: ${pushRes.error}` });
     } else {
-      setFeedback({ type: 'success', message: '✅ อัปเดตและดึงข้อมูลล่าสุดจากคลาวด์เรียบร้อยแล้ว' });
-      if (onSyncComplete && (serverData || pushRes.payload)) {
-        onSyncComplete(serverData || pushRes.payload);
+      setFeedback({ type: 'success', message: '✅ รวมข้อมูล (Merge) และซิงค์ล่าสุดกับคลาวด์เรียบร้อยแล้ว' });
+      if (onSyncComplete) {
+        onSyncComplete(serverData || StorageService.getAllLocalData());
       }
     }
   };
@@ -219,7 +234,7 @@ END $$;`;
     }
   };
 
-  // Import JSON backup
+  // Import JSON backup (waits for cloud upload and reports exact status)
   const handleImportBackup = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -227,16 +242,67 @@ END $$;`;
     const reader = new FileReader();
     reader.onload = async (event) => {
       const content = event.target?.result;
-      const res = await StorageService.importBackup(content);
-      if (res.success) {
-        setFeedback({ type: 'success', message: '📥 นำเข้าข้อมูลสำรองสำเร็จ ข้อมูลได้รับการอัปเดตแล้ว' });
-        if (onSyncComplete) onSyncComplete(res.data);
-      } else {
-        setFeedback({ type: 'error', message: `นำเข้าไม่สำเร็จ: ${res.error}` });
+      setIsSyncing(true);
+      setFeedback(null);
+      try {
+        const res = await StorageService.importBackup(content);
+        setSyncStatus(StorageService.getSyncStatus());
+        StorageService.getSafetyBackupInfo().then((info) => setSafetyBackupInfo(info));
+        if (res.success) {
+          if (res.cloudError) {
+            setFeedback({
+              type: 'error',
+              message: `นำเข้าลงเครื่องแล้ว แต่ซิงก์ขึ้นคลาวด์ไม่สำเร็จ: ${res.cloudError}`
+            });
+          } else if (res.cloudSynced) {
+            setFeedback({
+              type: 'success',
+              message: '📥 นำเข้าข้อมูลสำรองและอัปเดตขึ้นคลาวด์ Supabase เรียบร้อยแล้ว!'
+            });
+          } else {
+            setFeedback({
+              type: 'success',
+              message: '📥 นำเข้าข้อมูลสำรองลงเครื่องเรียบร้อยแล้ว'
+            });
+          }
+          if (onSyncComplete) onSyncComplete(res.data);
+        } else {
+          setFeedback({ type: 'error', message: `นำเข้าไม่สำเร็จ: ${res.error}` });
+        }
+      } finally {
+        setIsSyncing(false);
       }
     };
     reader.readAsText(file);
     e.target.value = ''; // Reset file input
+  };
+
+  // Restore local automatic safety snapshot
+  const handleRestoreSafetyBackup = async () => {
+    setIsSyncing(true);
+    setFeedback(null);
+    try {
+      const res = await StorageService.restoreSafetyBackup();
+      setSyncStatus(StorageService.getSyncStatus());
+      if (res.success) {
+        if (res.cloudError) {
+          setFeedback({
+            type: 'error',
+            message: `กู้คืนลงเครื่องแล้ว แต่ซิงก์ขึ้นคลาวด์ไม่สำเร็จ: ${res.cloudError}`
+          });
+        } else {
+          setFeedback({
+            type: 'success',
+            message: '♻️ กู้คืนข้อมูลสำรองก่อนซิงก์ล่าสุดเรียบร้อยแล้ว!'
+          });
+        }
+        if (onSyncComplete) onSyncComplete(res.data);
+      } else {
+        setFeedback({ type: 'error', message: `กู้คืนไม่สำเร็จ: ${res.error}` });
+      }
+    } finally {
+      setIsSyncing(false);
+    }
   };
 
   const isConnected = syncStatus.isConnected;
@@ -515,29 +581,48 @@ END $$;`;
         </div>
 
         {/* Data Backup & Restore (JSON) */}
-        <div className="pt-2 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between text-xs text-stone-500 dark:text-stone-400">
-          <span className="font-medium text-[11px]">สำรองข้อมูล:</span>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handleExportBackup}
-              className="px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-300 text-[11px] font-bold flex items-center gap-1 active:scale-95 transition-all"
-              title="ดาวน์โหลดข้อมูลทั้งหมดเก็บไว้ในเครื่อง"
-            >
-              <Download className="w-3 h-3" />
-              <span>ส่งออก JSON</span>
-            </button>
+        <div className="pt-2 border-t border-stone-100 dark:border-stone-800 space-y-2 text-xs text-stone-500 dark:text-stone-400">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-medium text-[11px]">สำรองข้อมูล:</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleExportBackup}
+                disabled={isSyncing}
+                className="px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-300 text-[11px] font-bold flex items-center gap-1 active:scale-95 transition-all disabled:opacity-50"
+                title="ดาวน์โหลดข้อมูลทั้งหมดเก็บไว้ในเครื่อง"
+              >
+                <Download className="w-3 h-3" />
+                <span>ส่งออก JSON</span>
+              </button>
 
-            <label className="px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-300 text-[11px] font-bold flex items-center gap-1 active:scale-95 transition-all cursor-pointer">
-              <Upload className="w-3 h-3" />
-              <span>นำเข้า JSON</span>
-              <input 
-                type="file" 
-                accept=".json" 
-                onChange={handleImportBackup} 
-                className="hidden" 
-              />
-            </label>
+              <label className={`px-2.5 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-300 text-[11px] font-bold flex items-center gap-1 active:scale-95 transition-all cursor-pointer ${isSyncing ? 'opacity-50 pointer-events-none' : ''}`}>
+                <Upload className="w-3 h-3" />
+                <span>{isSyncing ? 'กำลังนำเข้า...' : 'นำเข้า JSON'}</span>
+                <input 
+                  type="file" 
+                  accept=".json" 
+                  onChange={handleImportBackup} 
+                  disabled={isSyncing}
+                  className="hidden" 
+                />
+              </label>
+            </div>
           </div>
+
+          {safetyBackupInfo && (
+            <button
+              type="button"
+              onClick={handleRestoreSafetyBackup}
+              disabled={isSyncing}
+              className="w-full px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-950/70 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-300 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all disabled:opacity-50"
+            >
+              <RefreshCw className="w-3 h-3" />
+              <span>
+                กู้คืนข้อมูลก่อนซิงก์ล่าสุด ({safetyBackupInfo.notesCount} โน้ต • {safetyBackupInfo.stagesCount} งาน • {safetyBackupInfo.expensesCount} รายจ่าย)
+              </span>
+            </button>
+          )}
         </div>
 
       </div>

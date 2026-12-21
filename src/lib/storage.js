@@ -1,5 +1,5 @@
 import { supabase, getSupabaseConfig } from './supabase';
-import { idbGetAll, idbSet } from './idb';
+import { idbGet, idbGetAll, idbSet } from './idb';
 import { compressDataUrl } from '../utils/imageUpload';
 
 const CONTRACT_STAGES_MIGRATION_KEY = 'home_stages_contract_2569_v1';
@@ -219,8 +219,13 @@ const DATA_KEYS = [
   'home_notifications',
   'home_house_image',
   'home_house_hotspots',
-  'home_custom_tags'
+  'home_custom_tags',
+  'home_deleted_ids'
 ];
+
+const SAFETY_BACKUP_KEY = 'home_safety_backup_prev';
+const TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+const EMPTY_DELETED_IDS = { notes: {}, stages: {}, expenses: {} };
 
 // Keep only small values mirrored in localStorage so the ~5 MB localStorage quota
 // stays free for settings/auth keys while IndexedDB stores large photo payloads.
@@ -235,9 +240,237 @@ let lastLocalMutationAt = 0;
 let inFlightPushCount = 0;
 let isCompacting = false;
 let lastSyncedUpdatedAt = null;
-let lastSyncedTimestamp = 0;
-let isPulling = false;
+let inFlightPullPromise = null;
+let lastPullSucceeded = false;
 const uncompactableImages = new Set();
+
+function normalizeDeletedIds(raw) {
+  const now = Date.now();
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const result = { notes: {}, stages: {}, expenses: {} };
+  for (const cat of ['notes', 'stages', 'expenses']) {
+    const map = src[cat] && typeof src[cat] === 'object' ? src[cat] : {};
+    for (const [id, ts] of Object.entries(map)) {
+      const num = Number(ts);
+      if (Number.isFinite(num) && num > 0 && now - num <= TOMBSTONE_TTL_MS) {
+        result[cat][String(id)] = num;
+      }
+    }
+  }
+  return result;
+}
+
+function getItemTimestamp(item) {
+  if (!item || typeof item !== 'object') return 0;
+  for (const field of ['updatedAt', 'createdAt']) {
+    if (item[field]) {
+      const parsed = Date.parse(item[field]);
+      if (Number.isFinite(parsed) && parsed > 0) return parsed;
+    }
+  }
+  if (item.date) {
+    const parsed = Date.parse(item.date);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  if (typeof item.id === 'string') {
+    const m = item.id.match(/(\d{12,15})$/);
+    if (m) {
+      const num = Number(m[1]);
+      if (Number.isFinite(num) && num > 0) return num;
+    }
+  }
+  return 0;
+}
+
+function hasPersistedKey(key) {
+  if (memoryCache.has(key) && memoryCache.get(key) !== null && memoryCache.get(key) !== undefined) {
+    return true;
+  }
+  try {
+    return localStorage.getItem(key) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function mergeDeletedMaps(localDel, serverDel) {
+  const a = normalizeDeletedIds(localDel);
+  const b = normalizeDeletedIds(serverDel);
+  const merged = { notes: {}, stages: {}, expenses: {} };
+  let localHadExtra = false;
+
+  for (const cat of ['notes', 'stages', 'expenses']) {
+    const allIds = new Set([...Object.keys(a[cat]), ...Object.keys(b[cat])]);
+    for (const id of allIds) {
+      const lTs = a[cat][id] || 0;
+      const sTs = b[cat][id] || 0;
+      const maxTs = Math.max(lTs, sTs);
+      merged[cat][id] = maxTs;
+      if (lTs > sTs) {
+        localHadExtra = true;
+      }
+    }
+  }
+  return { merged, localHadExtra };
+}
+
+function mergeListById(
+  localList,
+  serverList,
+  deletedMap,
+  { hasLocalPersisted, preferLocalOrder = false, sortLocalOnlyNewest = false } = {}
+) {
+  const safeLocal = Array.isArray(localList) ? localList.filter((x) => x && x.id !== undefined) : [];
+  const safeServer = Array.isArray(serverList) ? serverList.filter((x) => x && x.id !== undefined) : [];
+  const del = deletedMap && typeof deletedMap === 'object' ? deletedMap : {};
+
+  if (!hasLocalPersisted) {
+    const filteredServer = safeServer.filter((item) => {
+      const id = String(item.id);
+      const dTs = del[id] || 0;
+      return !(dTs && dTs >= getItemTimestamp(item));
+    });
+    return { merged: filteredServer, localHadExtra: false };
+  }
+
+  const localMap = new Map();
+  for (const item of safeLocal) localMap.set(String(item.id), item);
+  const serverMap = new Map();
+  for (const item of safeServer) serverMap.set(String(item.id), item);
+
+  const chosen = new Map();
+  let localHadExtra = false;
+
+  for (const [id, sItem] of serverMap.entries()) {
+    const sTs = getItemTimestamp(sItem);
+    const dTs = del[id] || 0;
+
+    if (localMap.has(id)) {
+      const lItem = localMap.get(id);
+      const lTs = getItemTimestamp(lItem);
+      if (lTs > sTs) {
+        chosen.set(id, lItem);
+        localHadExtra = true;
+      } else {
+        chosen.set(id, sItem);
+      }
+    } else if (dTs && dTs >= sTs) {
+      // Deleted locally after server item was last updated -> omit & push tombstone
+      localHadExtra = true;
+    } else {
+      chosen.set(id, sItem);
+    }
+  }
+
+  const localOnlyItems = [];
+  for (const [id, lItem] of localMap.entries()) {
+    if (serverMap.has(id)) continue;
+    const lTs = getItemTimestamp(lItem);
+    const dTs = del[id] || 0;
+    if (dTs && dTs >= lTs) {
+      // Deleted on another device after local item was last updated -> omit
+      continue;
+    }
+    chosen.set(id, lItem);
+    localOnlyItems.push(lItem);
+    localHadExtra = true;
+  }
+
+  if (sortLocalOnlyNewest && localOnlyItems.length > 1) {
+    localOnlyItems.sort((a, b) => getItemTimestamp(b) - getItemTimestamp(a));
+  }
+
+  const merged = [];
+  const added = new Set();
+  const pushItem = (id) => {
+    if (!added.has(id) && chosen.has(id)) {
+      merged.push(chosen.get(id));
+      added.add(id);
+    }
+  };
+
+  if (preferLocalOrder) {
+    for (const item of safeLocal) pushItem(String(item.id));
+    for (const item of safeServer) pushItem(String(item.id));
+  } else {
+    for (const item of localOnlyItems) pushItem(String(item.id));
+    for (const item of safeServer) pushItem(String(item.id));
+  }
+
+  return { merged, localHadExtra };
+}
+
+function mergeNotifications(localNotis, serverNotis, hasLocalPersisted) {
+  const safeServer = Array.isArray(serverNotis) ? serverNotis.filter((n) => n && n.id !== undefined) : [];
+  if (!hasLocalPersisted) return safeServer.slice(0, 31);
+
+  const safeLocal = Array.isArray(localNotis) ? localNotis.filter((n) => n && n.id !== undefined) : [];
+  const byId = new Map();
+  for (const n of safeServer) {
+    byId.set(String(n.id), n);
+  }
+  for (const n of safeLocal) {
+    const id = String(n.id);
+    if (byId.has(id)) {
+      const existing = byId.get(id);
+      byId.set(id, { ...existing, isRead: Boolean(existing.isRead || n.isRead) });
+    } else {
+      byId.set(id, n);
+    }
+  }
+  return Array.from(byId.values())
+    .sort((a, b) => getItemTimestamp(b) - getItemTimestamp(a))
+    .slice(0, 31);
+}
+
+async function saveSafetySnapshot(snapshot) {
+  if (!idbAvailable) return;
+  try {
+    await idbSet(SAFETY_BACKUP_KEY, JSON.stringify({
+      ...snapshot,
+      savedAt: new Date().toISOString()
+    }));
+  } catch (err) {
+    console.warn('Failed to save safety snapshot:', err);
+  }
+}
+
+async function recordDeletedIds(category, ids) {
+  if (!category || !Array.isArray(ids) || ids.length === 0) return;
+  const current = StorageService.getDeletedIds();
+  const now = Date.now();
+  let changed = false;
+  for (const rawId of ids) {
+    const id = String(rawId);
+    if (!id) continue;
+    current[category][id] = now;
+    changed = true;
+  }
+  if (!changed) return;
+  try {
+    await writeRaw('home_deleted_ids', JSON.stringify(current));
+  } catch (err) {
+    console.warn('Failed to record deletion tombstone:', err);
+  }
+}
+
+async function clearDeletedIdsForData(data) {
+  if (!data || typeof data !== 'object') return;
+  const current = StorageService.getDeletedIds();
+  for (const cat of ['notes', 'stages', 'expenses']) {
+    if (!Array.isArray(data[cat])) continue;
+    for (const item of data[cat]) {
+      if (item && item.id !== undefined) {
+        delete current[cat][String(item.id)];
+      }
+    }
+  }
+  try {
+    await writeRaw('home_deleted_ids', JSON.stringify(current));
+  } catch (err) {
+    console.warn('Failed to update deletion tombstones during restore:', err);
+  }
+}
 
 function isLocalSyncHost() {
   if (typeof window === 'undefined') return false;
@@ -344,6 +577,96 @@ async function writeRaw(key, rawValue) {
   return { ok: true, backend: 'localStorage' };
 }
 
+async function mergeServerDataWithLocal(serverData) {
+  const hasLocalNotes = hasPersistedKey('home_notes');
+  const hasLocalStages = hasPersistedKey('home_stages');
+  const hasLocalExpenses = hasPersistedKey('home_expenses');
+  const hasLocalNotis = hasPersistedKey('home_notifications');
+  const hasLocalTags = hasPersistedKey('home_custom_tags');
+
+  const localNotes = hasLocalNotes ? StorageService.getNotes() : [];
+  const localStages = hasLocalStages ? StorageService.getStages() : [];
+  const localExpenses = hasLocalExpenses ? StorageService.getExpenses() : [];
+  const localNotis = hasLocalNotis ? StorageService.getNotifications() : [];
+  const localTags = hasLocalTags ? StorageService.getCustomTags() : [];
+  const localDeleted = StorageService.getDeletedIds();
+  const localHouseImage = hasPersistedKey('home_house_image') ? StorageService.getHouseImage() : null;
+  const localHouseHotspots = hasPersistedKey('home_house_hotspots') ? StorageService.getHouseHotspots(null) : null;
+
+  const { merged: mergedDeleted, localHadExtra: delHadExtra } = mergeDeletedMaps(
+    localDeleted,
+    serverData.deletedIds
+  );
+
+  const notesRes = Array.isArray(serverData.notes)
+    ? mergeListById(localNotes, serverData.notes, mergedDeleted.notes, {
+        hasLocalPersisted: hasLocalNotes,
+        sortLocalOnlyNewest: true
+      })
+    : { merged: hasLocalNotes ? localNotes : undefined, localHadExtra: hasLocalNotes && localNotes.length > 0 };
+
+  const stagesRes = Array.isArray(serverData.stages)
+    ? mergeListById(localStages, serverData.stages, mergedDeleted.stages, {
+        hasLocalPersisted: hasLocalStages,
+        preferLocalOrder: lastLocalMutationAt > 0
+      })
+    : { merged: hasLocalStages ? localStages : undefined, localHadExtra: hasLocalStages && localStages.length > 0 };
+
+  const expensesRes = Array.isArray(serverData.expenses)
+    ? mergeListById(localExpenses, serverData.expenses, mergedDeleted.expenses, {
+        hasLocalPersisted: hasLocalExpenses,
+        sortLocalOnlyNewest: true
+      })
+    : { merged: hasLocalExpenses ? localExpenses : undefined, localHadExtra: hasLocalExpenses && localExpenses.length > 0 };
+
+  const mergedNotis = Array.isArray(serverData.notifications)
+    ? mergeNotifications(localNotis, serverData.notifications, hasLocalNotis)
+    : (hasLocalNotis ? localNotis : undefined);
+
+  const serverTags = Array.isArray(serverData.customTags) ? serverData.customTags : [];
+  const mergedTags = Array.from(new Set([...(hasLocalTags ? localTags : []), ...serverTags]));
+  const tagsHadExtra = hasLocalTags && localTags.some((t) => !serverTags.includes(t));
+
+  // Save a safety snapshot if any persisted local collection would lose items
+  const wouldShrink =
+    (hasLocalNotes && Array.isArray(notesRes.merged) && notesRes.merged.length < localNotes.length) ||
+    (hasLocalStages && Array.isArray(stagesRes.merged) && stagesRes.merged.length < localStages.length) ||
+    (hasLocalExpenses && Array.isArray(expensesRes.merged) && expensesRes.merged.length < localExpenses.length);
+
+  if (wouldShrink) {
+    await saveSafetySnapshot({
+      notes: localNotes,
+      stages: localStages,
+      expenses: localExpenses,
+      notifications: localNotis,
+      customTags: localTags,
+      houseImage: localHouseImage,
+      houseHotspots: localHouseHotspots
+    });
+  }
+
+  const mergedData = {
+    notes: notesRes.merged,
+    stages: stagesRes.merged,
+    expenses: expensesRes.merged,
+    notifications: mergedNotis,
+    customTags: mergedTags,
+    houseImage: serverData.houseImage || localHouseImage || undefined,
+    houseHotspots: serverData.houseHotspots ?? localHouseHotspots ?? undefined,
+    deletedIds: mergedDeleted,
+    timestamp: Math.max(Number(serverData.timestamp || 0), lastLocalMutationAt || 0, Date.now())
+  };
+
+  const needsPushBack =
+    delHadExtra ||
+    notesRes.localHadExtra ||
+    stagesRes.localHadExtra ||
+    expensesRes.localHadExtra ||
+    tagsHadExtra;
+
+  return { mergedData, needsPushBack };
+}
+
 async function applySyncedDataToStorage(serverData) {
   if (!serverData) return;
   const tasks = [];
@@ -354,18 +677,13 @@ async function applySyncedDataToStorage(serverData) {
   if (serverData.houseImage) tasks.push(writeRaw('home_house_image', serverData.houseImage));
   if (serverData.houseHotspots) tasks.push(writeRaw('home_house_hotspots', JSON.stringify(serverData.houseHotspots)));
   if (serverData.customTags) tasks.push(writeRaw('home_custom_tags', JSON.stringify(serverData.customTags)));
+  if (serverData.deletedIds) tasks.push(writeRaw('home_deleted_ids', JSON.stringify(normalizeDeletedIds(serverData.deletedIds))));
   await Promise.allSettled(tasks);
 }
 
-function shouldAcceptServerData(serverData, { force = false } = {}) {
+function shouldAcceptServerData(serverData) {
   if (!serverData) return false;
   if (inFlightPushCount > 0) return false;
-  if (typeof serverData.timestamp === 'number' && serverData.timestamp < lastLocalMutationAt) {
-    return false;
-  }
-  if (!force && typeof serverData.timestamp === 'number' && serverData.timestamp <= lastSyncedTimestamp) {
-    return false;
-  }
   return true;
 }
 
@@ -406,8 +724,10 @@ export const StorageService = {
           }
         }
       } catch (err) {
-        console.warn('IndexedDB unavailable, falling back to localStorage:', err);
-        idbAvailable = false;
+        console.warn('IndexedDB unavailable or timed out, reading localStorage fallback:', err);
+        if (typeof indexedDB === 'undefined' || err?.name === 'SecurityError' || err?.name === 'InvalidStateError') {
+          idbAvailable = false;
+        }
         for (const key of DATA_KEYS) {
           try {
             const lsVal = localStorage.getItem(key);
@@ -643,6 +963,55 @@ export const StorageService = {
     return { changed: true, stages: migrated };
   },
 
+  getDeletedIds: () => {
+    return normalizeDeletedIds(readJson('home_deleted_ids', EMPTY_DELETED_IDS));
+  },
+
+  getAllLocalData: () => ({
+    notes: StorageService.getNotes(),
+    stages: StorageService.getStages(),
+    expenses: StorageService.getExpenses(),
+    notifications: StorageService.getNotifications(),
+    customTags: StorageService.getCustomTags()
+  }),
+
+  didLastPullSucceed: () => lastPullSucceeded,
+
+  canRunStartupMigrations: () => !supabase || lastPullSucceeded,
+
+  getSafetyBackupInfo: async () => {
+    if (!idbAvailable) return null;
+    try {
+      const raw = await idbGet(SAFETY_BACKUP_KEY);
+      if (!raw) return null;
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (!parsed || typeof parsed !== 'object') return null;
+      return {
+        savedAt: parsed.savedAt || null,
+        notesCount: Array.isArray(parsed.notes) ? parsed.notes.length : 0,
+        stagesCount: Array.isArray(parsed.stages) ? parsed.stages.length : 0,
+        expensesCount: Array.isArray(parsed.expenses) ? parsed.expenses.length : 0
+      };
+    } catch {
+      return null;
+    }
+  },
+
+  restoreSafetyBackup: async () => {
+    if (!idbAvailable) {
+      return { success: false, error: 'ไม่พบพื้นที่สำรองข้อมูลในเครื่อง (IndexedDB)' };
+    }
+    try {
+      const raw = await idbGet(SAFETY_BACKUP_KEY);
+      if (!raw) {
+        return { success: false, error: 'ยังไม่มีข้อมูลสำรองอัตโนมัติในเครื่อง' };
+      }
+      return await StorageService.importBackup(raw);
+    } catch (err) {
+      return { success: false, error: err?.message || 'ไม่สามารถกู้คืนข้อมูลสำรองได้' };
+    }
+  },
+
   // CUSTOM TAGS (Req 2)
   getCustomTags: () => {
     return readJson('home_custom_tags', []);
@@ -736,6 +1105,7 @@ export const StorageService = {
     const notes = StorageService.getNotes();
     const target = notes.find(n => n.id === id);
     const updated = notes.filter(n => n.id !== id);
+    await recordDeletedIds('notes', [id]);
     await StorageService.saveNotes(updated, { skipSync: Boolean(currentUser) });
 
     // Notification for deletion (Req 2)
@@ -757,7 +1127,17 @@ export const StorageService = {
     return readJson('home_stages', INITIAL_STAGES);
   },
 
-  saveStages: async (stages, { skipSync = false } = {}) => {
+  saveStages: async (stages, { skipSync = false, skipTombstone = false } = {}) => {
+    if (!skipTombstone && hasPersistedKey('home_stages')) {
+      const prevStages = StorageService.getStages();
+      const nextIds = new Set((Array.isArray(stages) ? stages : []).map((s) => String(s.id)));
+      const removedIds = prevStages
+        .filter((s) => s && s.id !== undefined && !nextIds.has(String(s.id)))
+        .map((s) => String(s.id));
+      if (removedIds.length > 0) {
+        await recordDeletedIds('stages', removedIds);
+      }
+    }
     await writeRaw('home_stages', JSON.stringify(stages));
     lastLocalMutationAt = Date.now();
     if (!skipSync) StorageService.triggerAutoSync();
@@ -766,8 +1146,8 @@ export const StorageService = {
   updateStage: async (id, updates, currentUser) => {
     const stages = StorageService.getStages();
     const target = stages.find(s => s.id === id);
-    const updated = stages.map(s => s.id === id ? { ...s, ...updates } : s);
-    await StorageService.saveStages(updated, { skipSync: Boolean(currentUser) });
+    const updated = stages.map(s => s.id === id ? { ...s, ...updates, updatedAt: new Date().toISOString() } : s);
+    await StorageService.saveStages(updated, { skipSync: Boolean(currentUser), skipTombstone: true });
 
     // Notification for status update/edit (Req 2)
     if (currentUser) {
@@ -786,7 +1166,8 @@ export const StorageService = {
     const stages = StorageService.getStages();
     const target = stages.find(s => s.id === id);
     const updated = stages.filter(s => s.id !== id);
-    await StorageService.saveStages(updated, { skipSync: Boolean(currentUser) });
+    await recordDeletedIds('stages', [id]);
+    await StorageService.saveStages(updated, { skipSync: Boolean(currentUser), skipTombstone: true });
 
     // Notification for deletion (Req 2)
     if (currentUser) {
@@ -857,6 +1238,7 @@ export const StorageService = {
     const expenses = StorageService.getExpenses();
     const target = expenses.find(e => e.id === id);
     const updated = expenses.filter(e => e.id !== id);
+    await recordDeletedIds('expenses', [id]);
     await StorageService.saveExpenses(updated, { skipSync: Boolean(currentUser) });
 
     // Notification for deletion (Req 2)
@@ -1047,8 +1429,10 @@ export const StorageService = {
         notifications: StorageService.getNotifications(),
         houseImage: StorageService.getHouseImage(),
         houseHotspots: StorageService.getHouseHotspots(null),
+        customTags: StorageService.getCustomTags(),
+        deletedIds: StorageService.getDeletedIds(),
         exportedAt: new Date().toISOString(),
-        version: '1.0'
+        version: '1.1'
       };
       const jsonStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(data, null, 2));
       const downloadAnchor = document.createElement('a');
@@ -1071,6 +1455,20 @@ export const StorageService = {
       if (!parsed || typeof parsed !== 'object') {
         throw new Error('โครงสร้างไฟล์ไม่ถูกต้อง');
       }
+
+      // Save current local state before overwriting so user can revert if needed
+      if (hasPersistedKey('home_notes') || hasPersistedKey('home_stages') || hasPersistedKey('home_expenses')) {
+        await saveSafetySnapshot({
+          notes: StorageService.getNotes(),
+          stages: StorageService.getStages(),
+          expenses: StorageService.getExpenses(),
+          notifications: StorageService.getNotifications(),
+          customTags: StorageService.getCustomTags(),
+          houseImage: StorageService.getHouseImage(),
+          houseHotspots: StorageService.getHouseHotspots(null)
+        });
+      }
+
       if (parsed.notes) await writeRaw('home_notes', JSON.stringify(parsed.notes));
       if (parsed.stages) await writeRaw('home_stages', JSON.stringify(parsed.stages));
       if (parsed.expenses) await writeRaw('home_expenses', JSON.stringify(parsed.expenses));
@@ -1079,9 +1477,19 @@ export const StorageService = {
       if (parsed.houseHotspots) await writeRaw('home_house_hotspots', JSON.stringify(parsed.houseHotspots));
       if (parsed.customTags) await writeRaw('home_custom_tags', JSON.stringify(parsed.customTags));
 
+      // Clear tombstones for any ID present in the backup so restored items stay alive across syncs
+      await clearDeletedIdsForData(parsed);
+
       lastLocalMutationAt = Date.now();
-      StorageService.triggerAutoSync();
-      return { success: true, data: parsed };
+      lastSyncedUpdatedAt = null;
+      const syncRes = await StorageService.triggerAutoSync();
+
+      return {
+        success: true,
+        cloudSynced: Boolean(syncRes.success && supabase),
+        cloudError: syncRes.error || null,
+        data: StorageService.getAllLocalData()
+      };
     } catch (err) {
       return { success: false, error: err.message || 'ไม่สามารถนำเข้าข้อมูลได้' };
     }
@@ -1097,6 +1505,7 @@ export const StorageService = {
       houseImage: StorageService.getHouseImage(),
       houseHotspots: StorageService.getHouseHotspots(null),
       customTags: StorageService.getCustomTags(),
+      deletedIds: StorageService.getDeletedIds(),
       timestamp: Date.now()
     };
 
@@ -1109,13 +1518,15 @@ export const StorageService = {
       if (supabase) {
         try {
           const updatedAtIso = new Date().toISOString();
-          const { error } = await supabase
+          const { data: upserted, error } = await supabase
             .from('home_app_sync')
             .upsert({
               id: 'rattanakorn_phase10',
               data: payload,
               updated_at: updatedAtIso
-            });
+            })
+            .select('updated_at')
+            .maybeSingle();
 
           if (error) {
             console.warn('Supabase sync error:', error);
@@ -1123,9 +1534,9 @@ export const StorageService = {
             StorageService.setLastSyncError(cloudError);
           } else {
             cloudSuccess = true;
-            lastSyncedUpdatedAt = updatedAtIso;
-            lastSyncedTimestamp = Math.max(lastSyncedTimestamp, payload.timestamp);
-            StorageService.setLastSyncTime(updatedAtIso);
+            const serverTs = upserted?.updated_at || updatedAtIso;
+            lastSyncedUpdatedAt = serverTs;
+            StorageService.setLastSyncTime(serverTs);
             StorageService.setLastSyncError(null);
           }
         } catch (err) {
@@ -1159,10 +1570,9 @@ export const StorageService = {
   },
 
   pullServerSync: async ({ force = false } = {}) => {
-    if (isPulling) return null;
-    isPulling = true;
+    if (inFlightPullPromise) return inFlightPullPromise;
 
-    try {
+    inFlightPullPromise = (async () => {
       // 1. Try Supabase Cloud Sync first
       if (supabase) {
         try {
@@ -1175,11 +1585,13 @@ export const StorageService = {
 
             if (metaError) {
               console.warn('Supabase metadata check error:', metaError);
+              lastPullSucceeded = false;
               StorageService.setLastSyncError(metaError.message);
               return null;
             }
 
             if (meta && meta.updated_at && meta.updated_at === lastSyncedUpdatedAt) {
+              lastPullSucceeded = true;
               StorageService.setLastSyncError(null);
               return null;
             }
@@ -1193,30 +1605,43 @@ export const StorageService = {
 
           if (error) {
             console.warn('Supabase pull error:', error);
+            lastPullSucceeded = false;
             StorageService.setLastSyncError(error.message);
-          } else if (data && data.data) {
-            const serverData = data.data;
-            if (shouldAcceptServerData(serverData, { force })) {
-              lastSyncedUpdatedAt = data.updated_at || lastSyncedUpdatedAt;
-              lastSyncedTimestamp = Math.max(lastSyncedTimestamp, Number(serverData.timestamp || 0));
-              await applySyncedDataToStorage(serverData);
-              StorageService.setLastSyncTime(new Date().toISOString());
-              StorageService.setLastSyncError(null);
-              return serverData;
-            }
-            if (data.updated_at) {
-              lastSyncedUpdatedAt = data.updated_at;
-            }
             return null;
-          } else if (!data) {
+          }
+
+          lastPullSucceeded = true;
+
+          if (data && data.data) {
+            const serverData = data.data;
+            if (!shouldAcceptServerData(serverData)) return null;
+
+            const { mergedData, needsPushBack } = await mergeServerDataWithLocal(serverData);
+            lastSyncedUpdatedAt = data.updated_at || lastSyncedUpdatedAt;
+            await applySyncedDataToStorage(mergedData);
+            StorageService.setLastSyncTime(new Date().toISOString());
+            StorageService.setLastSyncError(null);
+
+            if (needsPushBack) {
+              StorageService.triggerAutoSync().catch((err) => {
+                console.warn('Background merge push-back failed:', err);
+              });
+            }
+
+            return mergedData;
+          }
+
+          if (!data) {
             // Record doesn't exist yet in Supabase -> push initial local data!
             await StorageService.triggerAutoSync();
           }
+          return null;
         } catch (err) {
           console.warn('Supabase pull exception:', err);
+          lastPullSucceeded = false;
           StorageService.setLastSyncError(err.message);
+          return null;
         }
-        return null;
       }
 
       // 2. Try Local Network Sync fallback (only when Supabase is not configured or on local host)
@@ -1225,10 +1650,14 @@ export const StorageService = {
           const res = await fetch('/api/sync');
           if (res.ok) {
             const data = await res.json();
-            if (data && data.timestamp && shouldAcceptServerData(data, { force })) {
-              lastSyncedTimestamp = Math.max(lastSyncedTimestamp, Number(data.timestamp || 0));
-              await applySyncedDataToStorage(data);
-              return data;
+            lastPullSucceeded = true;
+            if (data && (data.timestamp || Array.isArray(data.notes)) && shouldAcceptServerData(data)) {
+              const { mergedData, needsPushBack } = await mergeServerDataWithLocal(data);
+              await applySyncedDataToStorage(mergedData);
+              if (needsPushBack) {
+                StorageService.triggerAutoSync().catch(() => {});
+              }
+              return mergedData;
             }
           }
         } catch {
@@ -1236,12 +1665,16 @@ export const StorageService = {
         }
       }
       return null;
+    })();
+
+    try {
+      return await inFlightPullPromise;
     } finally {
-      isPulling = false;
+      inFlightPullPromise = null;
     }
   },
 
-  // Realtime WebSocket Subscription (Instant cloud push)
+  // Realtime WebSocket Subscription (Instant cloud push — always merges safely)
   subscribeRealtimeSync: (callback) => {
     if (!supabase) return null;
     try {
@@ -1260,11 +1693,15 @@ export const StorageService = {
               const serverData = payload.new.data;
               if (!shouldAcceptServerData(serverData)) return;
               lastSyncedUpdatedAt = payload.new.updated_at || lastSyncedUpdatedAt;
-              lastSyncedTimestamp = Math.max(lastSyncedTimestamp, Number(serverData.timestamp || 0));
-              applySyncedDataToStorage(serverData).then(() => {
-                StorageService.setLastSyncTime(new Date().toISOString());
-                StorageService.setLastSyncError(null);
-                if (callback) callback(serverData);
+              mergeServerDataWithLocal(serverData).then(({ mergedData, needsPushBack }) => {
+                applySyncedDataToStorage(mergedData).then(() => {
+                  StorageService.setLastSyncTime(new Date().toISOString());
+                  StorageService.setLastSyncError(null);
+                  if (needsPushBack) {
+                    StorageService.triggerAutoSync().catch(() => {});
+                  }
+                  if (callback) callback(mergedData);
+                });
               });
             }
           }

@@ -158,20 +158,23 @@ export default function App() {
       applyLatestFromStorage(hydrated);
       setIsStorageReady(true);
 
-      // Compact any oversized legacy images already in local storage (non-blocking)
-      runCompaction();
-
       setIsSyncing(true);
       const serverData = await StorageService.pullServerSync();
       if (cancelled) return;
       if (serverData) {
-        handleSyncData(serverData);
+        applyLatestFromStorage(serverData);
       }
 
-      // One-time migration: update remaining todo stages to the 7 contract payment milestones
-      const migrationRes = await StorageService.applyContractStagesMigration();
-      if (!cancelled && migrationRes?.changed && migrationRes.stages) {
-        setStages(migrationRes.stages);
+      // Only run migrations & compaction AFTER initial cloud pull succeeded (or offline-only mode)
+      // so a stale device can never push old data over newer cloud records on startup.
+      if (StorageService.canRunStartupMigrations()) {
+        const migrationRes = await StorageService.applyContractStagesMigration();
+        if (!cancelled && migrationRes?.changed && migrationRes.stages) {
+          setStages(migrationRes.stages);
+        }
+
+        // Compact any oversized legacy images after merging with cloud (non-blocking)
+        runCompaction();
       }
 
       setIsSyncing(false);
