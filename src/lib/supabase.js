@@ -21,6 +21,8 @@ export const sanitizeSupabaseUrl = (input) => {
   return str.replace(/\/+$/, '');
 };
 
+const LAST_SYNCED_UPDATED_AT_KEY = 'home_last_synced_updated_at';
+
 // Auto-import Supabase credentials from URL hash or query params
 // Format: #sync=PROJECT_URL|ANON_KEY or ?sb_url=...&sb_key=...
 export const autoImportSyncConfigFromUrl = () => {
@@ -63,6 +65,7 @@ export const autoImportSyncConfigFromUrl = () => {
 
       localStorage.setItem('home_supabase_url', cleanUrl);
       localStorage.setItem('home_supabase_key', cleanKey);
+      localStorage.removeItem(LAST_SYNCED_UPDATED_AT_KEY);
 
       // Clean URL without triggering reload, keeping hash clean
       const cleanPath = window.location.pathname;
@@ -110,12 +113,14 @@ export const saveSupabaseConfig = (url, key) => {
     localStorage.setItem('home_supabase_url', cleanUrl);
     localStorage.setItem('home_supabase_key', cleanKey);
   }
+  localStorage.removeItem(LAST_SYNCED_UPDATED_AT_KEY);
   window.location.reload();
 };
 
 export const clearSupabaseConfig = () => {
   localStorage.removeItem('home_supabase_url');
   localStorage.removeItem('home_supabase_key');
+  localStorage.removeItem(LAST_SYNCED_UPDATED_AT_KEY);
   window.location.reload();
 };
 

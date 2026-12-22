@@ -240,7 +240,7 @@ export default function BottomSheet({
                             className="relative rounded-xl overflow-hidden border border-stone-200 dark:border-stone-800 bg-stone-100 dark:bg-stone-900 h-24 group cursor-pointer active:scale-98 transition-transform"
                             title="แตะเพื่อขยายดูรูปภาพ"
                           >
-                            <img src={att.url} alt={att.label || 'รูปประกอบ'} className="w-full h-full object-cover" />
+                            <img src={att.url} alt={att.label || 'รูปประกอบ'} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                             <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                               <span className="text-[10px] bg-black/70 text-white px-2 py-0.5 rounded-full flex items-center gap-1 font-bold">
                                 <ZoomIn className="w-3 h-3" /> ขยายดู

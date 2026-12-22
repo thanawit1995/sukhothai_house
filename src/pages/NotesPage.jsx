@@ -709,7 +709,7 @@ export default function NotesPage({ notes, onAddNote, onUpdateNote, onDeleteNote
                         className="rounded-2xl overflow-hidden border border-stone-200 dark:border-stone-800 bg-stone-100 dark:bg-stone-800 max-h-36 cursor-pointer shadow-xs active:scale-98 transition-transform group relative"
                         title="แตะเพื่อดูรูปขนาดเต็ม / ครอป / วาด / บันทึก"
                       >
-                        <img src={att.url} alt={att.label} className="w-full h-full object-cover" />
+                        <img src={att.url} alt={att.label} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                         <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-white">
                           <span className="text-[10px] bg-black/60 backdrop-blur-xs px-2.5 py-1 rounded-full flex items-center gap-1">
                             <Pencil className="w-2.5 h-2.5 text-amber-400" />

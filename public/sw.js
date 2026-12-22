@@ -1,4 +1,4 @@
-const CACHE_NAME = 'home-job-pealpeal-v3';
+const CACHE_NAME = 'home-job-pealpeal-v4';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

@@ -392,7 +392,7 @@ export default function FinancePage({ expenses, onAddExpense, onUpdateExpense, o
                       className="w-13 h-13 rounded-2xl overflow-hidden border border-amber-300 dark:border-amber-700/60 bg-stone-100 dark:bg-stone-950 shrink-0 cursor-pointer shadow-xs active:scale-95 p-0.5 flex items-center justify-center relative group"
                       title="แตะเพื่อดูสลิปเต็ม & บันทึกลงเครื่อง"
                     >
-                      <img src={exp.slipImage} alt="Slip" className="w-full h-full object-contain" />
+                      <img src={exp.slipImage} alt="Slip" loading="lazy" decoding="async" className="w-full h-full object-contain" />
                     </div>
                   ) : (
                     <div className="w-11 h-11 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center shrink-0 font-bold">

@@ -475,7 +475,7 @@ export default function StatusPage({ stages, onUpdateStages, currentUser }) {
                     className="mt-2.5 rounded-2xl overflow-hidden border border-stone-200 dark:border-stone-800 max-h-36 bg-stone-100 dark:bg-stone-800 cursor-pointer shadow-xs active:scale-98 transition-transform relative group"
                     title="แตะเพื่อดูภาพขนาดเต็ม / บันทึกลงเครื่อง"
                   >
-                    <img src={stage.photo} alt={stage.title} draggable={false} className="w-full max-h-36 object-cover select-none" />
+                    <img src={stage.photo} alt={stage.title} loading="lazy" decoding="async" draggable={false} className="w-full max-h-36 object-cover select-none" />
                     <div className="absolute inset-0 bg-black/10 group-hover:bg-black/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                       <span className="text-[10px] bg-black/60 text-white px-2 py-0.5 rounded-full">ดูภาพเต็ม</span>
                     </div>

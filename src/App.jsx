@@ -94,6 +94,7 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     let unsubscribe = null;
+    let unsubscribeLocal = null;
     let interval = null;
 
     const updateSyncStatusIfChanged = () => {
@@ -128,6 +129,24 @@ export default function App() {
         applyLatestFromStorage(compactRes.data);
       }
     };
+
+    const runStorageMigrationOrCompaction = async () => {
+      try {
+        const migrateRes = await StorageService.migrateBase64ImagesToStorage();
+        if (!cancelled && migrateRes?.changed && migrateRes.data) {
+          applyLatestFromStorage(migrateRes.data);
+        }
+        if (!cancelled && (migrateRes?.remainingBase64 ?? 0) > 0) {
+          await runCompaction();
+        }
+      } catch {
+        if (!cancelled) await runCompaction();
+      }
+    };
+
+    unsubscribeLocal = StorageService.onLocalDataChange((data) => {
+      applyLatestFromStorage(data);
+    });
 
     const handleSyncData = (serverData) => {
       if (!serverData || cancelled) return;
@@ -173,8 +192,8 @@ export default function App() {
           setStages(migrationRes.stages);
         }
 
-        // Compact any oversized legacy images after merging with cloud (non-blocking)
-        runCompaction();
+        // Migrate inline Base64 images to Supabase Storage (or compact locally if unavailable)
+        runStorageMigrationOrCompaction();
       }
 
       setIsSyncing(false);
@@ -182,7 +201,7 @@ export default function App() {
 
       unsubscribe = StorageService.subscribeRealtimeSync(handleSyncData);
 
-      interval = setInterval(pullNow, 20000);
+      interval = setInterval(pullNow, 60000);
       document.addEventListener('visibilitychange', handleVisibilityChange);
       window.addEventListener('online', handleOnline);
     })();
@@ -190,6 +209,7 @@ export default function App() {
     return () => {
       cancelled = true;
       if (unsubscribe) unsubscribe();
+      if (unsubscribeLocal) unsubscribeLocal();
       if (interval) clearInterval(interval);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('online', handleOnline);

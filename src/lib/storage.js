@@ -1,6 +1,12 @@
 import { supabase, getSupabaseConfig } from './supabase';
 import { idbGet, idbGetAll, idbSet } from './idb';
 import { compressDataUrl } from '../utils/imageUpload';
+import {
+  uploadDataUrlToStorage,
+  countInlineBase64Images,
+  getStorageAvailabilityState,
+  resetStorageAvailabilityCache
+} from './imageStorage';
 
 const CONTRACT_STAGES_MIGRATION_KEY = 'home_stages_contract_2569_v1';
 
@@ -224,8 +230,10 @@ const DATA_KEYS = [
 ];
 
 const SAFETY_BACKUP_KEY = 'home_safety_backup_prev';
+const LAST_SYNCED_UPDATED_AT_KEY = 'home_last_synced_updated_at';
 const TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 const EMPTY_DELETED_IDS = { notes: {}, stages: {}, expenses: {} };
+const CLIENT_INSTANCE_ID = 'c_' + Math.random().toString(36).slice(2) + '_' + Date.now().toString(36);
 
 // Keep only small values mirrored in localStorage so the ~5 MB localStorage quota
 // stays free for settings/auth keys while IndexedDB stores large photo payloads.
@@ -239,10 +247,43 @@ let initPromise = null;
 let lastLocalMutationAt = 0;
 let inFlightPushCount = 0;
 let isCompacting = false;
+let isOffloadingImages = false;
 let lastSyncedUpdatedAt = null;
 let inFlightPullPromise = null;
+let inFlightPushPromise = null;
+let pendingPushRequested = false;
 let lastPullSucceeded = false;
+let activeBroadcastChannel = null;
+const dataChangeListeners = new Set();
 const uncompactableImages = new Set();
+
+function setLastSyncedUpdatedAt(ts) {
+  const normalized = ts ? String(ts) : null;
+  lastSyncedUpdatedAt = normalized;
+  if (normalized) {
+    safeSetStorageItem(LAST_SYNCED_UPDATED_AT_KEY, normalized);
+  } else {
+    safeRemoveLocalItem(LAST_SYNCED_UPDATED_AT_KEY);
+  }
+}
+
+function hasAnyPersistedUserData() {
+  return (
+    hasPersistedKey('home_notes') ||
+    hasPersistedKey('home_stages') ||
+    hasPersistedKey('home_expenses')
+  );
+}
+
+function notifyLocalDataChange(data) {
+  for (const listener of dataChangeListeners) {
+    try {
+      listener(data);
+    } catch (err) {
+      console.warn('Local data change listener error:', err);
+    }
+  }
+}
 
 function normalizeDeletedIds(raw) {
   const now = Date.now();
@@ -738,6 +779,16 @@ export const StorageService = {
         }
       }
 
+      if (hasAnyPersistedUserData()) {
+        try {
+          lastSyncedUpdatedAt = localStorage.getItem(LAST_SYNCED_UPDATED_AT_KEY) || null;
+        } catch {
+          lastSyncedUpdatedAt = null;
+        }
+      } else {
+        lastSyncedUpdatedAt = null;
+      }
+
       return {
         notes: StorageService.getNotes(),
         stages: StorageService.getStages(),
@@ -748,6 +799,259 @@ export const StorageService = {
     })();
 
     return initPromise;
+  },
+
+  onLocalDataChange: (listener) => {
+    if (typeof listener !== 'function') return () => {};
+    dataChangeListeners.add(listener);
+    return () => {
+      dataChangeListeners.delete(listener);
+    };
+  },
+
+  getEgressOptimizationStatus: () => ({
+    inlineBase64Count: countInlineBase64Images({
+      notes: StorageService.getNotes(),
+      stages: StorageService.getStages(),
+      expenses: StorageService.getExpenses(),
+      houseImage: StorageService.getHouseImage()
+    }),
+    storageState: getStorageAvailabilityState()
+  }),
+
+  // Upload any inline Base64 images to Supabase Storage (content-addressed, public URL verified).
+  // Never deletes or replaces local Base64 until upload + public HEAD check succeed.
+  offloadInlineImagesToStorage: async ({ saveSnapshot = false, maxImages = Infinity } = {}) => {
+    if (!supabase || isOffloadingImages) {
+      return {
+        changed: false,
+        migratedCount: 0,
+        remainingBase64: countInlineBase64Images({
+          notes: StorageService.getNotes(),
+          stages: StorageService.getStages(),
+          expenses: StorageService.getExpenses(),
+          houseImage: StorageService.getHouseImage()
+        }),
+        storageState: getStorageAvailabilityState()
+      };
+    }
+
+    isOffloadingImages = true;
+    try {
+      const pendingMap = new Map();
+
+      const snapshotNotes = StorageService.getNotes();
+      for (const n of snapshotNotes) {
+        for (const att of n?.attachments || []) {
+          if (att?.type === 'image' && typeof att.url === 'string' && att.url.startsWith('data:image/')) {
+            if (!pendingMap.has(att.url)) {
+              pendingMap.set(att.url, { kind: 'note', maxDim: 1280, maxBytes: 220 * 1024 });
+            }
+          }
+        }
+      }
+
+      const snapshotStages = StorageService.getStages();
+      for (const s of snapshotStages) {
+        if (typeof s?.photo === 'string' && s.photo.startsWith('data:image/')) {
+          if (!pendingMap.has(s.photo)) {
+            pendingMap.set(s.photo, { kind: 'note', maxDim: 1280, maxBytes: 220 * 1024 });
+          }
+        }
+      }
+
+      const snapshotHouseImage = StorageService.getHouseImage();
+      if (typeof snapshotHouseImage === 'string' && snapshotHouseImage.startsWith('data:image/')) {
+        if (!pendingMap.has(snapshotHouseImage)) {
+          pendingMap.set(snapshotHouseImage, { kind: 'note', maxDim: 1280, maxBytes: 220 * 1024 });
+        }
+      }
+
+      const snapshotExpenses = StorageService.getExpenses();
+      for (const exp of snapshotExpenses) {
+        if (typeof exp?.slipImage === 'string' && exp.slipImage.startsWith('data:image/')) {
+          if (!pendingMap.has(exp.slipImage)) {
+            pendingMap.set(exp.slipImage, { kind: 'slip', maxDim: 1400, maxBytes: 280 * 1024 });
+          }
+        }
+      }
+
+      if (pendingMap.size === 0) {
+        return {
+          changed: false,
+          migratedCount: 0,
+          remainingBase64: 0,
+          storageState: getStorageAvailabilityState()
+        };
+      }
+
+      if (saveSnapshot && hasAnyPersistedUserData()) {
+        await saveSafetySnapshot({
+          notes: snapshotNotes,
+          stages: snapshotStages,
+          expenses: snapshotExpenses,
+          notifications: StorageService.getNotifications(),
+          customTags: StorageService.getCustomTags(),
+          houseImage: snapshotHouseImage,
+          houseHotspots: StorageService.getHouseHotspots(null)
+        });
+      }
+
+      const replacementMap = new Map();
+      let processed = 0;
+      let abortedReason = null;
+
+      for (const [original, opts] of pendingMap.entries()) {
+        if (processed >= maxImages) break;
+        processed += 1;
+
+        const res = await uploadDataUrlToStorage(original, {
+          compress: true,
+          kind: opts.kind,
+          maxDim: opts.maxDim,
+          maxBytes: opts.maxBytes
+        });
+
+        if (res?.ok && res.url) {
+          replacementMap.set(original, res.url);
+        } else if (res?.abortBatch) {
+          abortedReason = res.reason || 'aborted';
+          break;
+        }
+      }
+
+      if (replacementMap.size === 0) {
+        return {
+          changed: false,
+          migratedCount: 0,
+          abortedReason,
+          remainingBase64: pendingMap.size,
+          storageState: getStorageAvailabilityState()
+        };
+      }
+
+      // Re-read latest state before replacing so concurrent user edits are never clobbered
+      // and do NOT bump item updatedAt so concurrent text edits from another device win cleanly.
+      let changed = false;
+
+      const latestNotes = StorageService.getNotes();
+      let notesChanged = false;
+      const nextNotes = latestNotes.map((n) => {
+        if (!Array.isArray(n?.attachments) || n.attachments.length === 0) return n;
+        let attChanged = false;
+        const nextAtts = n.attachments.map((att) => {
+          if (att?.type === 'image' && replacementMap.has(att.url)) {
+            attChanged = true;
+            return { ...att, url: replacementMap.get(att.url) };
+          }
+          return att;
+        });
+        if (attChanged) {
+          notesChanged = true;
+          return { ...n, attachments: nextAtts };
+        }
+        return n;
+      });
+      if (notesChanged) {
+        await writeRaw('home_notes', JSON.stringify(nextNotes));
+        changed = true;
+      }
+
+      const latestStages = StorageService.getStages();
+      let stagesChanged = false;
+      const nextStages = latestStages.map((s) => {
+        if (typeof s?.photo === 'string' && replacementMap.has(s.photo)) {
+          stagesChanged = true;
+          return { ...s, photo: replacementMap.get(s.photo) };
+        }
+        return s;
+      });
+      if (stagesChanged) {
+        await writeRaw('home_stages', JSON.stringify(nextStages));
+        changed = true;
+      }
+
+      const latestExpenses = StorageService.getExpenses();
+      let expensesChanged = false;
+      const nextExpenses = latestExpenses.map((exp) => {
+        if (typeof exp?.slipImage === 'string' && replacementMap.has(exp.slipImage)) {
+          expensesChanged = true;
+          return { ...exp, slipImage: replacementMap.get(exp.slipImage) };
+        }
+        return exp;
+      });
+      if (expensesChanged) {
+        await writeRaw('home_expenses', JSON.stringify(nextExpenses));
+        changed = true;
+      }
+
+      const latestHouseImage = StorageService.getHouseImage();
+      if (typeof latestHouseImage === 'string' && replacementMap.has(latestHouseImage)) {
+        await writeRaw('home_house_image', replacementMap.get(latestHouseImage));
+        changed = true;
+      }
+
+      const allData = StorageService.getAllLocalData();
+      const remainingBase64 = countInlineBase64Images({
+        notes: allData.notes,
+        stages: allData.stages,
+        expenses: allData.expenses,
+        houseImage: StorageService.getHouseImage()
+      });
+
+      if (changed) {
+        notifyLocalDataChange(allData);
+      }
+
+      return {
+        changed,
+        migratedCount: replacementMap.size,
+        abortedReason,
+        remainingBase64,
+        data: allData,
+        storageState: getStorageAvailabilityState()
+      };
+    } catch (err) {
+      console.warn('Image storage offload skipped:', err);
+      return {
+        changed: false,
+        migratedCount: 0,
+        error: err?.message || 'ไม่สามารถย้ายรูปขึ้น Storage ได้',
+        remainingBase64: countInlineBase64Images({
+          notes: StorageService.getNotes(),
+          stages: StorageService.getStages(),
+          expenses: StorageService.getExpenses(),
+          houseImage: StorageService.getHouseImage()
+        }),
+        storageState: getStorageAvailabilityState()
+      };
+    } finally {
+      isOffloadingImages = false;
+    }
+  },
+
+  migrateBase64ImagesToStorage: async ({ forceRetry = false } = {}) => {
+    if (forceRetry) {
+      resetStorageAvailabilityCache();
+    }
+    if (!supabase || !StorageService.canRunStartupMigrations()) {
+      return {
+        changed: false,
+        migratedCount: 0,
+        remainingBase64: countInlineBase64Images({
+          notes: StorageService.getNotes(),
+          stages: StorageService.getStages(),
+          expenses: StorageService.getExpenses(),
+          houseImage: StorageService.getHouseImage()
+        }),
+        storageState: getStorageAvailabilityState()
+      };
+    }
+    const res = await StorageService.offloadInlineImagesToStorage({ saveSnapshot: true });
+    if (res?.changed) {
+      await StorageService.triggerAutoSync();
+    }
+    return res;
   },
 
   // Re-compress any legacy oversized base64 images without deleting user data.
@@ -1217,7 +1521,11 @@ export const StorageService = {
   updateExpense: async (id, updates, currentUser) => {
     const expenses = StorageService.getExpenses();
     const target = expenses.find(e => e.id === id);
-    const updated = expenses.map(e => e.id === id ? { ...e, ...updates } : e);
+    const updated = expenses.map(e => e.id === id ? {
+      ...e,
+      ...updates,
+      updatedAt: new Date().toISOString()
+    } : e);
     await StorageService.saveExpenses(updated, { skipSync: Boolean(currentUser) });
 
     // Notification for edit (Req 2)
@@ -1285,9 +1593,8 @@ export const StorageService = {
   markAllNotificationsRead: () => {
     const notis = StorageService.getNotifications();
     const updated = notis.map(n => ({ ...n, isRead: true }));
-    lastLocalMutationAt = Date.now();
+    // Keep read state local-only to avoid pushing the full sync payload on bell clicks
     writeRaw('home_notifications', JSON.stringify(updated))
-      .then(() => StorageService.triggerAutoSync())
       .catch((err) => console.warn('Failed to persist notification read state:', err));
     return updated;
   },
@@ -1398,7 +1705,17 @@ export const StorageService = {
         };
       }
 
-      // 2. Test writing current data
+      // 2. Pull & merge first so testing connection can never overwrite newer cloud data
+      resetStorageAvailabilityCache();
+      await StorageService.pullServerSync({ force: true });
+      if (!lastPullSucceeded) {
+        return {
+          success: false,
+          error: StorageService.getLastSyncError() || 'อ่านฐานข้อมูลสำเร็จ แต่ไม่สามารถรวมข้อมูลล่าสุดจากคลาวด์ได้'
+        };
+      }
+
+      // 3. Push merged data
       const syncRes = await StorageService.triggerAutoSync();
       if (syncRes.error) {
         return {
@@ -1407,9 +1724,18 @@ export const StorageService = {
         };
       }
 
+      // 4. Best-effort migrate remaining inline Base64 images to Storage
+      let migrationRes = null;
+      const statusBefore = StorageService.getEgressOptimizationStatus();
+      if (statusBefore.inlineBase64Count > 0) {
+        migrationRes = await StorageService.migrateBase64ImagesToStorage();
+      }
+
       return {
         success: true,
-        message: 'เชื่อมต่อและซิงค์ข้อมูลกับ Supabase สำเร็จเรียบร้อยแล้ว!'
+        message: 'เชื่อมต่อและซิงค์ข้อมูลกับ Supabase สำเร็จเรียบร้อยแล้ว!',
+        storageState: migrationRes?.storageState || getStorageAvailabilityState(),
+        remainingBase64: migrationRes?.remainingBase64 ?? statusBefore.inlineBase64Count
       };
     } catch (err) {
       return {
@@ -1434,14 +1760,16 @@ export const StorageService = {
         exportedAt: new Date().toISOString(),
         version: '1.1'
       };
-      const jsonStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(data, null, 2));
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
+      const blobUrl = URL.createObjectURL(blob);
       const downloadAnchor = document.createElement('a');
       const filename = `baan_rattanakorn_backup_${new Date().toISOString().slice(0, 10)}.json`;
-      downloadAnchor.setAttribute("href", jsonStr);
-      downloadAnchor.setAttribute("download", filename);
+      downloadAnchor.setAttribute('href', blobUrl);
+      downloadAnchor.setAttribute('download', filename);
       document.body.appendChild(downloadAnchor);
       downloadAnchor.click();
       downloadAnchor.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
       return true;
     } catch (err) {
       console.error('Failed to export backup:', err);
@@ -1481,7 +1809,7 @@ export const StorageService = {
       await clearDeletedIdsForData(parsed);
 
       lastLocalMutationAt = Date.now();
-      lastSyncedUpdatedAt = null;
+      setLastSyncedUpdatedAt(null);
       const syncRes = await StorageService.triggerAutoSync();
 
       return {
@@ -1496,77 +1824,122 @@ export const StorageService = {
   },
 
   // CLOUD & LOCAL SYNC (Supabase 24/7 Cloud + Local Network Fallback)
+  // Serializes rapid concurrent pushes so older payloads can never overwrite newer ones.
   triggerAutoSync: async () => {
-    const payload = {
-      notes: StorageService.getNotes(),
-      stages: StorageService.getStages(),
-      expenses: StorageService.getExpenses(),
-      notifications: StorageService.getNotifications(),
-      houseImage: StorageService.getHouseImage(),
-      houseHotspots: StorageService.getHouseHotspots(null),
-      customTags: StorageService.getCustomTags(),
-      deletedIds: StorageService.getDeletedIds(),
-      timestamp: Date.now()
-    };
-
-    let cloudSuccess = false;
-    let cloudError = null;
-
-    inFlightPushCount += 1;
-    try {
-      // 1. Supabase Cloud Sync (24/7 across the globe)
-      if (supabase) {
-        try {
-          const updatedAtIso = new Date().toISOString();
-          const { data: upserted, error } = await supabase
-            .from('home_app_sync')
-            .upsert({
-              id: 'rattanakorn_phase10',
-              data: payload,
-              updated_at: updatedAtIso
-            })
-            .select('updated_at')
-            .maybeSingle();
-
-          if (error) {
-            console.warn('Supabase sync error:', error);
-            cloudError = error.message || 'บันทึกข้อมูลไปยัง Supabase ไม่สำเร็จ';
-            StorageService.setLastSyncError(cloudError);
-          } else {
-            cloudSuccess = true;
-            const serverTs = upserted?.updated_at || updatedAtIso;
-            lastSyncedUpdatedAt = serverTs;
-            StorageService.setLastSyncTime(serverTs);
-            StorageService.setLastSyncError(null);
-          }
-        } catch (err) {
-          console.warn('Supabase sync exception:', err);
-          cloudError = err.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อ Supabase';
-          StorageService.setLastSyncError(cloudError);
-        }
-      }
-
-      // 2. Local network fallback (only when running locally or without Supabase)
-      if (!supabase || isLocalSyncHost()) {
-        try {
-          await fetch('/api/sync', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
-        } catch {
-          // Offline fallback: IndexedDB / localStorage is already saved!
-        }
-      }
-    } finally {
-      inFlightPushCount = Math.max(0, inFlightPushCount - 1);
+    if (inFlightPushPromise) {
+      pendingPushRequested = true;
+      return inFlightPushPromise;
     }
 
-    return {
-      success: cloudSuccess || !supabase,
-      error: cloudError,
-      payload
+    const executeSinglePush = async () => {
+      // Best-effort offload inline Base64 images to Supabase Storage before building payload
+      if (supabase) {
+        try {
+          await StorageService.offloadInlineImagesToStorage({ saveSnapshot: false });
+        } catch {
+          // Never block data sync if Storage is unavailable or not configured yet
+        }
+      }
+
+      const payload = {
+        notes: StorageService.getNotes(),
+        stages: StorageService.getStages(),
+        expenses: StorageService.getExpenses(),
+        notifications: StorageService.getNotifications(),
+        houseImage: StorageService.getHouseImage(),
+        houseHotspots: StorageService.getHouseHotspots(null),
+        customTags: StorageService.getCustomTags(),
+        deletedIds: StorageService.getDeletedIds(),
+        timestamp: Date.now()
+      };
+
+      let cloudSuccess = false;
+      let cloudError = null;
+
+      inFlightPushCount += 1;
+      try {
+        // 1. Supabase Cloud Sync (24/7 across the globe)
+        if (supabase) {
+          try {
+            const updatedAtIso = new Date().toISOString();
+            const { data: upserted, error } = await supabase
+              .from('home_app_sync')
+              .upsert({
+                id: 'rattanakorn_phase10',
+                data: payload,
+                updated_at: updatedAtIso
+              })
+              .select('updated_at')
+              .maybeSingle();
+
+            if (error) {
+              console.warn('Supabase sync error:', error);
+              cloudError = error.message || 'บันทึกข้อมูลไปยัง Supabase ไม่สำเร็จ';
+              StorageService.setLastSyncError(cloudError);
+            } else {
+              cloudSuccess = true;
+              const serverTs = upserted?.updated_at || updatedAtIso;
+              setLastSyncedUpdatedAt(serverTs);
+              StorageService.setLastSyncTime(serverTs);
+              StorageService.setLastSyncError(null);
+
+              // Notify sibling tabs/devices with a tiny broadcast signal (~100 bytes)
+              if (activeBroadcastChannel) {
+                activeBroadcastChannel.send({
+                  type: 'broadcast',
+                  event: 'sync_updated',
+                  payload: {
+                    updated_at: serverTs,
+                    sender: CLIENT_INSTANCE_ID
+                  }
+                }).catch(() => {});
+              }
+            }
+          } catch (err) {
+            console.warn('Supabase sync exception:', err);
+            cloudError = err.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อ Supabase';
+            StorageService.setLastSyncError(cloudError);
+          }
+        }
+
+        // 2. Local network fallback (only when running locally or without Supabase)
+        if (!supabase || isLocalSyncHost()) {
+          try {
+            await fetch('/api/sync', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+          } catch {
+            // Offline fallback: IndexedDB / localStorage is already saved!
+          }
+        }
+      } finally {
+        inFlightPushCount = Math.max(0, inFlightPushCount - 1);
+      }
+
+      return {
+        success: cloudSuccess || !supabase,
+        error: cloudError,
+        payload
+      };
     };
+
+    inFlightPushPromise = (async () => {
+      let result = await executeSinglePush();
+      while (pendingPushRequested) {
+        pendingPushRequested = false;
+        result = await executeSinglePush();
+      }
+      return result;
+    })();
+
+    try {
+      return await inFlightPushPromise;
+    } finally {
+      inFlightPushPromise = null;
+      pendingPushRequested = false;
+    }
   },
 
   pullServerSync: async ({ force = false } = {}) => {
@@ -1576,7 +1949,7 @@ export const StorageService = {
       // 1. Try Supabase Cloud Sync first
       if (supabase) {
         try {
-          if (!force && lastSyncedUpdatedAt) {
+          if (!force && lastSyncedUpdatedAt && hasAnyPersistedUserData()) {
             const { data: meta, error: metaError } = await supabase
               .from('home_app_sync')
               .select('updated_at')
@@ -1617,7 +1990,7 @@ export const StorageService = {
             if (!shouldAcceptServerData(serverData)) return null;
 
             const { mergedData, needsPushBack } = await mergeServerDataWithLocal(serverData);
-            lastSyncedUpdatedAt = data.updated_at || lastSyncedUpdatedAt;
+            setLastSyncedUpdatedAt(data.updated_at || lastSyncedUpdatedAt);
             await applySyncedDataToStorage(mergedData);
             StorageService.setLastSyncTime(new Date().toISOString());
             StorageService.setLastSyncError(null);
@@ -1674,41 +2047,36 @@ export const StorageService = {
     }
   },
 
-  // Realtime WebSocket Subscription (Instant cloud push — always merges safely)
+  // Lightweight Realtime Broadcast Subscription (~100 B signal instead of multi-MB postgres_changes row)
   subscribeRealtimeSync: (callback) => {
     if (!supabase) return null;
     try {
       const channel = supabase
-        .channel('home_realtime_changes')
+        .channel('home_sync_signal', {
+          config: {
+            broadcast: { self: false }
+          }
+        })
         .on(
-          'postgres_changes',
-          {
-            event: '*',
-            schema: 'public',
-            table: 'home_app_sync',
-            filter: 'id=eq.rattanakorn_phase10'
-          },
-          (payload) => {
-            if (payload?.new?.data) {
-              const serverData = payload.new.data;
-              if (!shouldAcceptServerData(serverData)) return;
-              lastSyncedUpdatedAt = payload.new.updated_at || lastSyncedUpdatedAt;
-              mergeServerDataWithLocal(serverData).then(({ mergedData, needsPushBack }) => {
-                applySyncedDataToStorage(mergedData).then(() => {
-                  StorageService.setLastSyncTime(new Date().toISOString());
-                  StorageService.setLastSyncError(null);
-                  if (needsPushBack) {
-                    StorageService.triggerAutoSync().catch(() => {});
-                  }
-                  if (callback) callback(mergedData);
-                });
-              });
-            }
+          'broadcast',
+          { event: 'sync_updated' },
+          (msg) => {
+            const payload = msg?.payload;
+            if (payload?.sender === CLIENT_INSTANCE_ID) return;
+            if (payload?.updated_at && payload.updated_at === lastSyncedUpdatedAt) return;
+            StorageService.pullServerSync().then((mergedData) => {
+              if (mergedData && callback) callback(mergedData);
+            });
           }
         )
         .subscribe();
 
+      activeBroadcastChannel = channel;
+
       return () => {
+        if (activeBroadcastChannel === channel) {
+          activeBroadcastChannel = null;
+        }
         supabase.removeChannel(channel);
       };
     } catch (err) {

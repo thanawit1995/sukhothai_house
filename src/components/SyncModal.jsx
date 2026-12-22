@@ -38,6 +38,12 @@ export default function SyncModal({ isOpen, onClose, onSyncComplete }) {
   const [copiedGemini, setCopiedGemini] = useState(false);
   const [showSqlGuide, setShowSqlGuide] = useState(false);
   const [safetyBackupInfo, setSafetyBackupInfo] = useState(null);
+  const [egressStatus, setEgressStatus] = useState(() => StorageService.getEgressOptimizationStatus());
+  const [isMigratingImages, setIsMigratingImages] = useState(false);
+
+  const refreshEgressStatus = () => {
+    setEgressStatus(StorageService.getEgressOptimizationStatus());
+  };
 
   useEffect(() => {
     if (isOpen) {
@@ -46,6 +52,7 @@ export default function SyncModal({ isOpen, onClose, onSyncComplete }) {
       setUrl(cfg.url);
       setKey(cfg.key);
       setSyncStatus(StorageService.getSyncStatus());
+      refreshEgressStatus();
       setFeedback(null);
       StorageService.getSafetyBackupInfo().then((info) => {
         setSafetyBackupInfo(info);
@@ -74,18 +81,40 @@ FOR ALL
 USING (true)
 WITH CHECK (true);
 
--- 3. เปิดระบบ Realtime (เช็คก่อนเพิ่ม ป้องกัน Error 42710)
+-- 3. ถอดตารางออกจาก postgres_changes เพื่อลด Egress (แอปใช้ Broadcast สัญญาณเบาๆ แทนแล้ว)
 DO $$
 BEGIN
-  IF NOT EXISTS (
+  IF EXISTS (
     SELECT 1 FROM pg_publication_tables 
     WHERE pubname = 'supabase_realtime' 
     AND schemaname = 'public' 
     AND tablename = 'home_app_sync'
   ) THEN
-    ALTER PUBLICATION supabase_realtime ADD TABLE public.home_app_sync;
+    ALTER PUBLICATION supabase_realtime DROP TABLE public.home_app_sync;
   END IF;
-END $$;`;
+END $$;
+
+-- 4. สร้าง Public Storage Bucket "home-images" สำหรับเก็บรูปภาพแยกออกจาก JSONB (ลด Egress >99%)
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('home-images', 'home-images', true)
+ON CONFLICT (id) DO UPDATE SET public = true;
+
+DROP POLICY IF EXISTS "home_images_public_read" ON storage.objects;
+DROP POLICY IF EXISTS "home_images_public_insert" ON storage.objects;
+DROP POLICY IF EXISTS "home_images_public_update" ON storage.objects;
+
+CREATE POLICY "home_images_public_read"
+ON storage.objects FOR SELECT
+USING (bucket_id = 'home-images');
+
+CREATE POLICY "home_images_public_insert"
+ON storage.objects FOR INSERT
+WITH CHECK (bucket_id = 'home-images');
+
+CREATE POLICY "home_images_public_update"
+ON storage.objects FOR UPDATE
+USING (bucket_id = 'home-images')
+WITH CHECK (bucket_id = 'home-images');`;
 
   // Format date nicely
   const formatTime = (isoString) => {
@@ -115,9 +144,18 @@ END $$;`;
     setFeedback(null);
     const result = await StorageService.testConnection();
     setIsTesting(false);
+    refreshEgressStatus();
 
     if (result.success) {
-      setFeedback({ type: 'success', message: '✅ เชื่อมต่อและซิงค์ข้อมูลกับคลาวด์สำเร็จเรียบร้อย!' });
+      if ((result.remainingBase64 ?? 0) > 0 && result.storageState?.status && result.storageState.status !== 'ready') {
+        setShowSqlGuide(true);
+        setFeedback({
+          type: 'info',
+          message: `✅ เชื่อมต่อฐานข้อมูลสำเร็จ! แต่ยังมีรูป ${result.remainingBase64} รูปอยู่ใน JSONB — กรุณารันคำสั่ง SQL ล่าสุดด้านล่างเพื่อเปิดใช้ Storage Bucket "home-images"`
+        });
+      } else {
+        setFeedback({ type: 'success', message: '✅ เชื่อมต่อและซิงค์ข้อมูลกับคลาวด์สำเร็จเรียบร้อย!' });
+      }
       setSyncStatus(StorageService.getSyncStatus());
       if (onSyncComplete) onSyncComplete();
     } else {
@@ -136,6 +174,7 @@ END $$;`;
       setIsSyncing(false);
       const status = StorageService.getSyncStatus();
       setSyncStatus(status);
+      refreshEgressStatus();
       setFeedback({
         type: 'error',
         message: `ดึงข้อมูลจากคลาวด์ไม่สำเร็จ (ยังไม่ส่งข้อมูลในเครื่องขึ้นทับเพื่อความปลอดภัย): ${status.lastError || 'กรุณาตรวจสอบอินเทอร์เน็ต'}`
@@ -144,16 +183,62 @@ END $$;`;
     }
 
     const pushRes = await StorageService.triggerAutoSync();
+    let migrationRes = null;
+    if (!pushRes.error && StorageService.getEgressOptimizationStatus().inlineBase64Count > 0) {
+      migrationRes = await StorageService.migrateBase64ImagesToStorage({ forceRetry: true });
+    }
     setIsSyncing(false);
     setSyncStatus(StorageService.getSyncStatus());
+    refreshEgressStatus();
 
     if (pushRes.error) {
       setFeedback({ type: 'error', message: `ซิงค์ไม่สำเร็จ: ${pushRes.error}` });
+    } else if (migrationRes?.migratedCount > 0) {
+      setFeedback({
+        type: 'success',
+        message: `✅ ซิงค์ล่าสุดและย้ายรูปขึ้น Storage แล้ว ${migrationRes.migratedCount} รูป`
+      });
+      if (onSyncComplete) {
+        onSyncComplete(migrationRes.data || serverData || StorageService.getAllLocalData());
+      }
     } else {
       setFeedback({ type: 'success', message: '✅ รวมข้อมูล (Merge) และซิงค์ล่าสุดกับคลาวด์เรียบร้อยแล้ว' });
       if (onSyncComplete) {
         onSyncComplete(serverData || StorageService.getAllLocalData());
       }
+    }
+  };
+
+  const handleMigrateImages = async () => {
+    setIsMigratingImages(true);
+    setFeedback(null);
+    try {
+      const res = await StorageService.migrateBase64ImagesToStorage({ forceRetry: true });
+      refreshEgressStatus();
+      setSyncStatus(StorageService.getSyncStatus());
+      StorageService.getSafetyBackupInfo().then((info) => setSafetyBackupInfo(info));
+
+      if (res?.changed && (res.remainingBase64 ?? 0) === 0) {
+        setFeedback({
+          type: 'success',
+          message: `✅ ย้ายรูปภาพทั้ง ${res.migratedCount} รูปขึ้น Supabase Storage เรียบร้อยแล้ว! (ลด Egress >99%)`
+        });
+        if (onSyncComplete && res.data) onSyncComplete(res.data);
+      } else if (res?.changed) {
+        setFeedback({
+          type: 'info',
+          message: `ย้ายได้ ${res.migratedCount} รูป (เหลืออีก ${res.remainingBase64} รูปในเครื่อง — ${res.storageState?.message || 'ลองกดอีกครั้งภายหลัง'})`
+        });
+        if (onSyncComplete && res.data) onSyncComplete(res.data);
+      } else {
+        const msg = res?.storageState?.message || 'ยังไม่สามารถย้ายรูปขึ้น Storage ได้ กรุณารันคำสั่ง SQL ล่าสุดใน Supabase SQL Editor';
+        if (res?.storageState?.status === 'bucket_missing' || res?.storageState?.status === 'rls_error') {
+          setShowSqlGuide(true);
+        }
+        setFeedback({ type: 'error', message: msg });
+      }
+    } finally {
+      setIsMigratingImages(false);
     }
   };
 
@@ -397,11 +482,54 @@ END $$;`;
           <div className={`p-3 rounded-2xl text-xs flex items-center gap-2 animate-fade-in ${
             feedback.type === 'success' 
               ? 'bg-emerald-100/90 dark:bg-emerald-950/70 text-emerald-900 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-800'
+              : feedback.type === 'info'
+              ? 'bg-amber-100/90 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-800'
               : 'bg-rose-100/90 dark:bg-rose-950/70 text-rose-900 dark:text-rose-200 border border-rose-300 dark:border-rose-800'
           }`}>
             {feedback.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
             <span className="flex-1 font-medium">{feedback.message}</span>
           </div>
+        )}
+
+        {/* Egress & Image Storage Status Card */}
+        {isConnected && (
+          egressStatus.inlineBase64Count === 0 ? (
+            <div className="px-3.5 py-2.5 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/60 flex items-center gap-2 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <span>รูปภาพทั้งหมดถูกแยกเก็บในโหมดประหยัด Egress แล้ว</span>
+            </div>
+          ) : (
+            <div className="p-3.5 rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div className="text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed">
+                  <p className="font-bold">
+                    ⚡ พบรูปภาพแบบฝัง (Base64) เหลือ {egressStatus.inlineBase64Count} รูปในฐานข้อมูล JSON
+                  </p>
+                  <p className="text-[10px] text-amber-800/80 dark:text-amber-300/80 mt-0.5">
+                    {egressStatus.storageState?.message || 'ย้ายรูปขึ้น Supabase Storage ("home-images") เพื่อลด Egress ลงกว่า 99% โดยระบบจะสำรองข้อมูลก่อนย้ายเสมอ'}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleMigrateImages}
+                  disabled={isMigratingImages || isSyncing}
+                  className="flex-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isMigratingImages ? 'animate-spin' : ''}`} />
+                  <span>{isMigratingImages ? 'กำลังย้ายรูปขึ้น Storage...' : 'ย้ายรูปขึ้น Storage ทันที'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowSqlGuide(true)}
+                  className="px-3 py-2 rounded-xl bg-white/80 dark:bg-stone-800 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-[11px] font-bold active:scale-95 transition-all"
+                >
+                  ดู SQL
+                </button>
+              </div>
+            </div>
+          )
         )}
 
         {/* Quick Share Link for Pealpeal */}

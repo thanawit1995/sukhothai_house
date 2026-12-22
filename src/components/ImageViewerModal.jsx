@@ -877,13 +877,37 @@ function ImageViewerModalContent({ isOpen, src, alt = 'รูปภาพ', onCl
   };
 
   // ================= SAVE & EXPORT MERGED IMAGE =================
-  const handleDownload = (dataUrl) => {
+  const handleDownload = async (targetUrl) => {
+    if (!targetUrl) return;
+    const filename = `home_note_image_${Date.now()}.jpg`;
+    const isRemote = /^https?:\/\//i.test(targetUrl);
+
+    if (isRemote) {
+      try {
+        const res = await fetch(targetUrl, { mode: 'cors' });
+        if (!res.ok) throw new Error('Download fetch failed');
+        const blob = await res.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = objectUrl;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        return;
+      } catch {
+        window.open(targetUrl, '_blank', 'noopener,noreferrer');
+        return;
+      }
+    }
+
     const link = document.createElement('a');
-    link.href = dataUrl;
-    link.download = `home_note_image_${Date.now()}.jpg`;
+    link.href = targetUrl;
+    link.download = filename;
     document.body.appendChild(link);
     link.click();
-    document.body.removeChild(link);
+    link.remove();
   };
 
   const handleSaveMergedImage = async () => {
@@ -1088,6 +1112,7 @@ function ImageViewerModalContent({ isOpen, src, alt = 'รูปภาพ', onCl
             ref={imageRef}
             src={currentSrc}
             alt={alt}
+            crossOrigin={currentSrc && /^https?:\/\//i.test(currentSrc) ? 'anonymous' : undefined}
             draggable={false}
             onLoad={() => {
               if (canvasRef.current && imageRef.current) {
